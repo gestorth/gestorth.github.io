@@ -4349,10 +4349,23 @@ function saveCfg(){persist('config');renderLegal()}
 function renderParams(){setTimeout(()=>ojos(),0);
   if(!esAdmin()){renderMiAcceso();return}
   const c=S.config;
-  let h=`${panelUsuarios()}<div class="bar" style="margin-top:22px"><h2 class="grow">Empresa y parámetros de nómina</h2></div>
+  let h=`<div class="section" id="secDatosEmp"><h2 style="margin-bottom:6px">Datos de la empresa</h2><p class="note" style="margin-top:0">Se usan en la hoja membreteada, los certificados, contratos, cartas, liquidaciones y formatos de afiliación. La razón social, el nombre comercial y los nombres de las personas se guardan en MAYÚSCULA.</p><div class="panel grid-form">
+    <label class="f">Razón social<input id="pEm" data-p="empresa" value="${esc(c.empresa||'')}" style="text-transform:uppercase"></label>
+    <label class="f">NIT (con dígito de verificación)<input id="pNit" data-p="nit" value="${esc(c.nit||'')}" placeholder="900.000.000-0"></label>
+    <label class="f">Nombre comercial o marca<input data-p="marca" id="pMa" value="${esc(c.marca||'')}" style="text-transform:uppercase" placeholder="Opcional"></label>
+    <label class="f">Actividad económica<input data-p="actividad" id="pAct" value="${esc(c.actividad||'')}" placeholder="Ej.: comercio al por menor"></label>
+    <label class="f">Ciudad<input data-p="ciudad" id="pCi" value="${esc(c.ciudad||'')}"></label>
+    <label class="f">Departamento<input data-p="depto" id="pDep" value="${esc(c.depto||'')}"></label>
+    <label class="f">Dirección<input data-p="direccion" id="pDi" value="${esc(c.direccion||'')}"></label>
+    <label class="f">Teléfono o celular<input data-p="telEmp" id="pTe" value="${esc(c.telEmp||'')}" inputmode="tel"></label>
+    <label class="f">Correo<input data-p="correoEmp" id="pCe" type="email" value="${esc(c.correoEmp||'')}"></label>
+    <label class="f">Representante legal<input data-p="repLegal" id="pRl" value="${esc(c.repLegal||'')}" style="text-transform:uppercase"></label>
+    <label class="f">Cédula del representante legal<input data-p="repDoc" id="pRd" value="${esc(c.repDoc||'')}"></label>
+    <label class="f">Cargo del representante<input data-p="cargoRep" id="pCr" value="${esc(c.cargoRep||'')}" placeholder="Representante legal"></label>
+    ${MODO!=='escalautos'?`<div style="grid-column:1/-1;display:flex;gap:14px;align-items:center;flex-wrap:wrap">${c.logo?`<img src="${c.logo}" alt="Logo" style="height:56px;max-width:200px;object-fit:contain;background:#fff;border-radius:6px;padding:4px">`:'<span class="status">Sin logo</span>'}<label class="f">Logo de la empresa (aparece en los documentos)<input type="file" id="pLogo" accept="image/png,image/jpeg"></label>${c.logo?'<button type="button" class="ghost" id="pLogoX">Quitar logo</button>':''}</div>`:''}
+   </div></div>
+  ${panelUsuarios()}<div class="bar" style="margin-top:22px"><h2 class="grow">Parámetros de nómina</h2></div>
   <div class="panel grid-form">
-    <label class="f">Razón social<input id="pEm" data-p="empresa" value="${esc(c.empresa)}"></label>
-    <label class="f">NIT<input id="pNit" data-p="nit" value="${esc(c.nit)}"></label>
     <label class="f">Salario mínimo<input id="pS" type="number" data-p="smmlv" value="${c.smmlv}"></label>
     <label class="f">Auxilio de transporte<input id="pA" type="number" data-p="aux" value="${c.aux}"></label>
     <label class="f">Jornada semanal (h)<input id="pJ" type="number" data-p="jornada" value="${c.jornada}"></label>
@@ -4384,12 +4397,11 @@ function renderParams(){setTimeout(()=>ojos(),0);
   <div class="section"><h2 style="margin-bottom:8px">Datos para certificados, liquidaciones y contratos</h2><div class="panel grid-form">
     <label class="f">Quién firma<input data-p="firmante" id="pFi" value="${esc(c.firmante||'')}"></label><label class="f">Cargo de quien firma<input data-p="cargoFirmante" id="pFc" value="${esc(c.cargoFirmante||'')}"></label>
     <label class="f">Caja de compensación<input data-p="ccf" id="pCc" value="${esc(c.ccf||'')}"></label><label class="f">ARL<input data-p="arlEnt" id="pAe" value="${esc(c.arlEnt||'')}"></label>
-    <label class="f">Dirección de la empresa<input data-p="direccion" id="pDi" value="${esc(c.direccion||'')}"></label><label class="f">Correo de la empresa<input data-p="correoEmp" id="pCe" value="${esc(c.correoEmp||'')}"></label>
-    <label class="f">Representante legal (contratos)<input data-p="repLegal" id="pRl" value="${esc(c.repLegal||'')}" placeholder="${esc(c.firmante||'')}"></label><label class="f">Cargo del representante<input data-p="cargoRep" id="pCr" value="${esc(c.cargoRep||'')}" placeholder="Representante legal"></label><label class="f">Cédula del representante legal<input data-p="repDoc" id="pRd" value="${esc(c.repDoc||'')}" inputmode="numeric"></label><label class="f">Teléfono de la empresa<input data-p="telEmp" id="pTe" value="${esc(c.telEmp||'')}" inputmode="tel"></label>
+    
+    
     <div class="f" style="grid-column:1/-1"><span>Firma escaneada del representante legal <span class="status">(imagen PNG o JPG, idealmente con fondo blanco o transparente)</span></span><div class="row" style="gap:10px;align-items:center;flex-wrap:wrap;margin-top:4px">${c.firmaRL?`<img src="${c.firmaRL}" alt="Firma" style="height:56px;max-width:220px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:2px">`:'<span class="status">Sin firma cargada</span>'}<label style="cursor:pointer"><input type="file" id="pFirmaRL" accept="image/png,image/jpeg" hidden><span class="btn free" style="display:inline-block;border:1px solid var(--line);border-radius:7px;padding:6px 12px;background:var(--surface)">${c.firmaRL?'Cambiar firma':'Subir firma'}</span></label>${c.firmaRL?'<button class="free ghost danger" id="pFirmaRLx">Quitar firma</button>':''}</div><span class="status">Aparece encima de la línea de firma del representante legal en los certificados, contratos, cartas y demás documentos de Word que firma él.</span></div>
-    <label class="f">Ciudad<input data-p="ciudad" id="pCi" value="${esc(c.ciudad||'')}"></label>
     <label class="chk"><input type="checkbox" data-pc="sabHabil" id="pSab" ${c.sabHabil!==false?'checked':''}> El sábado es día hábil para contar vacaciones</label><label class="f">Canal de contacto (correo o teléfono)<input data-p="contacto" id="pCo" value="${esc(c.contacto||'')}"></label>
-    ${MODO!=='escalautos'?`<div style="grid-column:1/-1;display:flex;gap:14px;align-items:center;flex-wrap:wrap">${c.logo?`<img src="${c.logo}" alt="Logo" style="height:56px;max-width:200px;object-fit:contain;background:#fff;border-radius:6px;padding:4px">`:'<span class="status">Sin logo</span>'}<label class="f">Logo de la empresa (aparece en los documentos)<input type="file" id="pLogo" accept="image/png,image/jpeg"></label>${c.logo?'<button type="button" class="ghost" id="pLogoX">Quitar logo</button>':''}</div>`:''}
+    
   </div></div>
   ${panelDisenos()}
   <div class="section"><h2 style="margin-bottom:8px">Listas de entidades</h2><p class="note">Estas listas aparecen como opciones al crear o editar empleados. Si escribe una entidad nueva en la ficha del empleado, se agrega sola.</p><div class="panel imp">
@@ -4410,7 +4422,7 @@ function renderParams(){setTimeout(()=>ojos(),0);
   if($('#tAdd'))$('#tAdd').onclick=()=>{let n=3;while(c.turnos.some(t=>t.code==='T'+n))n++;c.turnos.push({code:'T'+n,nombre:'Nuevo turno',color:'#8a6fd1',lj:{ini:'08:00',fin:'16:00'},vs:{ini:'08:00',fin:'16:00'},df:{ini:'10:00',fin:'16:00'},desc:60,descDF:0});saveCfg();renderParams()};
   document.querySelectorAll('[data-tdel]').forEach(b=>b.onclick=()=>{c.turnos.splice(+b.dataset.tdel,1);saveCfg();renderParams()});
 
-  document.querySelectorAll('[data-p]').forEach(inp=>inp.onchange=()=>{c[inp.dataset.p]=inp.type==='number'?+inp.value:inp.value;saveCfg()});
+  document.querySelectorAll('[data-p]').forEach(inp=>inp.onchange=()=>{const k=inp.dataset.p;let v=inp.type==='number'?+inp.value:inp.value;if(typeof v==='string'){v=v.replace(/\s+/g,' ').trim();if(['empresa','marca','repLegal','firmante'].includes(k))v=v.toUpperCase()}c[k]=v;inp.value=v;saveCfg();if(k==='empresa'||k==='nit'){try{renderLegal()}catch(e){}bitacora(`Cambió ${k==='empresa'?'la razón social':'el NIT'} de la empresa a ${v}`)}});
   {const f=$('#pFirmaRL');if(f)f.onchange=async()=>{const fl=f.files[0];if(!fl)return;try{c.firmaRL=await firmaImgPrep(fl);bitacora('Cargó la firma escaneada del representante legal');saveCfg();renderParams();toast('Firma guardada')}catch(e){toast('No se pudo leer la imagen')}};const x=$('#pFirmaRLx');if(x)x.onclick=()=>{delete c.firmaRL;bitacora('Quitó la firma escaneada del representante legal');saveCfg();renderParams()}}
   document.querySelectorAll('[data-arl]').forEach(inp=>inp.onchange=()=>{c.arl[inp.dataset.arl]=+inp.value;saveCfg()});
   {const r=$('#pRed');if(r)r.onchange=()=>{c.redondeo=+r.value||1;saveCfg();renderParams();toast('Redondeo actualizado. Las nóminas ya guardadas no cambian; reábralas si quiere recalcularlas.')}}
@@ -7976,6 +7988,7 @@ function migSST(){ // datos de SST de Escalautos según la autoevaluación 2025 
   S.config.migSST1=true;return true}
 function migSST2(){if(MODO==='general'||!S.sst||!S.sst.gen||S.config.migSST2)return false;const g=S.sst.gen;if(/carolina lozano/i.test(g.resp||'')){delete g.resp;delete g.respDoc;delete g.respCargo;delete g.respLic}if(/asesoriasyauditoriassgsst/i.test(g.respCorreo||''))delete g.respCorreo;S.config.migSST2=true;return true}
 function migrar(){
+  if(MODO==='general'&&DATA&&DATA.empresas&&!DATA.migMay1){sync();Object.values(DATA.empresas).forEach(em=>{if(em.config&&em.config.empresa)em.config.empresa=String(em.config.empresa).replace(/\s+/g,' ').trim().toUpperCase()});DATA.migMay1=true;if(DATA.actual&&DATA.empresas[DATA.actual])cargarDatos(DATA.empresas[DATA.actual]);saveLocal()}
   { const fix=D=>{if(!D||!D.config||D.config.migPPT1||!/^901857978/.test(String(D.config.nit||'').replace(/\D/g,'')))return false;D.config.migPPT1=true;Object.values(D.emps||{}).forEach(e=>{if(['5030494','5111703','6216467'].includes(String(e.doc||'').replace(/\D/g,''))&&(!e.tipoDoc||e.tipoDoc==='CC'))e.tipoDoc='PPT'});return true};
     if(MODO!=='general'){if(fix(S))saveLocal()}else if(DATA&&DATA.empresas){sync();let ch=false;Object.values(DATA.empresas).forEach(em=>{if(fix(em))ch=true});if(ch){if(DATA.actual&&DATA.empresas[DATA.actual])cargarDatos(DATA.empresas[DATA.actual]);saveLocal()}}}
   { // Hernaldo Rojas (Productores JS): se eliminó su liquidación y quedó retirado; vuelve a quedar activo
@@ -8169,7 +8182,7 @@ function renderPicker(){
   L.forEach(([id,e])=>{const n=Object.values(e.emps||{}).filter(x=>x.activo!==false).length;h+=`<div class="panel ecard"><button class="ghost" data-eid="${esc(id)}" style="text-align:left;padding:0;display:flex;gap:12px;align-items:center;border:0">${e.config.logo?`<img src="${e.config.logo}" alt="" style="height:40px;max-width:90px;object-fit:contain;background:#fff;border-radius:4px">`:''}<span><b>${esc(e.config.empresa)}</b><br><span class="status">NIT ${esc(e.config.nit||'—')} · ${n} empleado${n===1?'':'s'}</span>${(DATA.vinc||{})[id]?`<br><span class="pill good" title="Lo que cambie aquí también queda en la app propia de la empresa, y al revés">Vinculada con su app</span>${(VINC.st[id]||{}).err?` <span class="pill bad" title="${esc(VINC.st[id].err)}">Sin conexión</span>`:''}`:''}</span></button>
     ${UI.delEmp===id?`<span class="confirm">¿Eliminar la empresa y todos sus datos? <button class="danger" data-edelok="${esc(id)}">Sí, eliminar</button><button class="ghost" data-edelno="1">No</button></span>`:`<button class="ghost danger" data-edel="${esc(id)}" style="align-self:flex-start;padding:2px 6px;font-size:.78rem">Eliminar</button>`}</div>`});
   if(!L.length)h+=`<div class="panel empty" style="grid-column:1/-1"><b>Todavía no hay empresas</b>Cree la primera con el formulario de abajo.</div>`;
-  h+=`</div><div class="section"><h2 style="margin-bottom:10px">Nueva empresa</h2><form class="panel grid-form" id="fNE"><label class="f">Razón social<input id="neN" required></label><label class="f">NIT<input id="neNit"></label><label class="f">Ciudad<input id="neCiu" placeholder="Ej.: Soacha"></label>
+  h+=`</div><div class="section"><h2 style="margin-bottom:10px">Nueva empresa</h2><form class="panel grid-form" id="fNE"><label class="f">Razón social<input id="neN" required style="text-transform:uppercase"></label><label class="f">NIT<input id="neNit"></label><label class="f">Ciudad<input id="neCiu" placeholder="Ej.: Soacha"></label>
     <label class="f">Nómina<select id="neT"><option value="blanco">Configuración estándar</option><option value="escalautos">Dominical pagado con hora completa + recargo</option></select></label>
     <div style="align-self:end"><button class="primary" type="submit">Crear empresa</button></div></form>
     <p class="note">Cada empresa guarda sus propios empleados, novedades, nóminas mensuales o quincenales, liquidaciones, certificados y logo.</p></div>
@@ -8193,7 +8206,7 @@ function renderPicker(){
     sync();const nit=String(j.nit||'').replace(/\D/g,''),ya=nit&&Object.keys(DATA.empresas).find(k=>!DATA.vinc[k]&&String(DATA.empresas[k].config.nit||'').replace(/\D/g,'')===nit);if(ya&&!confirm(`Ya existe ${DATA.empresas[ya].config.empresa} en esta lista (mismo NIT). Se agregará la versión vinculada como otra empresa; la que ya existe no se modifica. ¿Continuar?`))return;
     const id='v'+Date.now().toString(36);DATA.vinc[id]={u:j.u,w:j.w,k:j.k,n:j.n,nit:j.nit,desde:todayCO(),nuevo:true};DATA.empresas[id]={config:{...structuredClone(DEF_CONFIG),empresa:j.n||'Empresa vinculada',nit:j.nit||''},emps:{},cuentas:{},nov:{},liq:{}};
     vk.disabled=true;vk.textContent='Trayendo los datos…';try{await vincSync(id,{inicial:true});saveLocal();toast(`${DATA.empresas[id].config.empresa} quedó vinculada`)}catch(e){delete DATA.vinc[id];delete DATA.empresas[id];toast('No se pudo vincular: '+(e&&e.message||e))}renderPicker()}}
-  $('#fNE').onsubmit=ev=>{ev.preventDefault();const n=$('#neN').value.trim();if(!n)return;const cfg=PLANT[$('#neT').value]();cfg.empresa=n;cfg.nit=$('#neNit').value.trim();cfg.logo='';{const cu=($('#neCiu')||{}).value;if(cu&&cu.trim())cfg.ciudad=cu.trim()}cfg.migCiu1=true;
+  $('#fNE').onsubmit=ev=>{ev.preventDefault();const n=$('#neN').value.replace(/\s+/g,' ').trim().toUpperCase();if(!n)return;const cfg=PLANT[$('#neT').value]();cfg.empresa=n;cfg.nit=$('#neNit').value.trim();cfg.logo='';{const cu=($('#neCiu')||{}).value;if(cu&&cu.trim())cfg.ciudad=cu.trim()}cfg.migCiu1=true;
     const id='e'+Date.now().toString(36);sync();DATA.empresas[id]={config:cfg,emps:{},cuentas:{},nov:{},liq:{}};DATA.actual=id;cargarDatos(DATA.empresas[id]);saveLocal();UI.tab='empleados';saveUI();$('#picker').hidden=true;$('#app').hidden=false;render();toast('Empresa creada. Agregue o importe sus empleados.')};
   if(!esAdmin()){[$('#fNE'),$('#pkBk')].forEach(x=>{const sc=x&&x.closest('.section');if(sc)sc.remove()});document.querySelectorAll('[data-edel]').forEach(x=>x.remove())}
   $('#picker').insertAdjacentHTML('beforeend','<p class="credito">Creado por Evelyn Gallego</p>');

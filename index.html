@@ -656,7 +656,7 @@ function ibcPrevDia(e,P,vd){const [y,m]=P.ini.slice(0,7).split('-').map(Number),
   let ibc=0,dias=0;['mensual','q1','q2'].forEach(t=>{const C=cs[`${pm}_${t}`];if(!C||!C.filas)return;C.filas.filter(f=>f.e&&f.e.id===e.id).forEach(f=>{ibc+=+f.ibc||0;const d=f.d||{};dias+=Math.max(0,(+d.base||+f.dias||0)-(+d.lnr||0))})});
   if(ibc>0&&dias>0)return {dia:ibc/dias,mes:pm,fuente:'IBC '+pm};return {dia:vd,mes:pm,fuente:'salario (sin nómina guardada de '+pm+')'}}
 function totFila(R,N,c,P,e,sal,diasBase){ // totales, aportes y provisiones de una fila de nómina
-  const RD=RDN;
+  const RD=R0; // salario, auxilio y provisiones al peso; solo el neto a pagar se redondea
   {const cp=e.comPlan;R.comAuto=0;R.neg=nv(N.neg);if(cp&&+cp.meta>0&&N.neg!==undefined&&N.neg!==''&&P.tipo!=='q1'&&(!cp.desde||P.fin>=cp.desde)){R.comAuto=Math.max(0,Math.floor(R.neg)-cp.meta)*(+cp.valor||0)}}R.com=R0(nv(N.com))+R.comAuto;R.nsal=R0(nv(N.nsal));
   {const fx=N.fx||{};R.fxManual=[];FX_K.forEach(k=>{if(fx[k]!==undefined&&fx[k]!==''&&!isNaN(+fx[k])){R[k]=Math.max(0,Math.round(+fx[k]));R.fxManual.push(k)}});if(R.fxManual.includes('extD')||R.fxManual.includes('extN'))R.ext=(+R.extD||0)+(+R.extN||0)}
   R.devSal=R.basico+R.vacP+R.lrP+R.incap+R.recNoc+R.recDF+R.ext+R.com;
@@ -667,7 +667,7 @@ function totFila(R,N,c,P,e,sal,diasBase){ // totales, aportes y provisiones de u
   const tf=xs<4?0:xs<16?.01:xs<17?.012:xs<18?.014:xs<19?.016:xs<20?.018:.02;R.fsp=tf?C100(R.ibc*tf):0;
   R.dedAuto={salud:R.salud,pension:R.pension,fsp:R.fsp};R.dedManual=[];[['salM','salud'],['penM','pension'],['fspM','fsp']].forEach(([k,d])=>{if(N[k]!==undefined&&N[k]!==''&&!isNaN(+N[k])){R[d]=Math.max(0,Math.round(+N[k]));R.dedManual.push(d)}});
   R.ret=nv(N.ret);R.pre=nv(N.pre);R.emb=nv(N.emb);R.ant=nv(N.ant);R.otr=nv(N.otr);
-  R.ded=R.salud+R.pension+R.fsp+R.ret+R.pre+R.emb+R.ant+R.otr;R.neto=R.dev-R.ded;
+  R.ded=R.salud+R.pension+R.fsp+R.ret+R.pre+R.emb+R.ant+R.otr;R.netoExacto=R.dev-R.ded;R.neto=RDN(R.netoExacto);R.ajNeto=R.neto-R.netoExacto;
   const exo=c.exonerado&&ibcMes<10*c.smmlv,cl=e.arl||c.arlDef||'II';
   R.ap={salud:exo?0:C100(R.ibc*.085),pension:C100(R.ibc*.12),arl:C100(R.ibc*(c.arl[cl]??1.044)/100),caja:C100(R.ibc*c.caja/100),sena:exo?0:C100(R.ibc*.02),icbf:exo?0:C100(R.ibc*.03)};
   R.apTot=Object.values(R.ap).reduce((a,b)=>a+b,0);
@@ -678,7 +678,7 @@ function totFila(R,N,c,P,e,sal,diasBase){ // totales, aportes y provisiones de u
   return R}
 function liquidar(e,P){
   const segs=segmentosSal(e,P),dS=segs.reduce((a,x)=>a+x.d,0);
-  const c=S.config,RD=RDN,sal=segs.length>1&&dS?Math.round(segs.reduce((a,x)=>a+x.sal*x.d,0)/dS):salarioEn(e,P),vh=sal/((+c.jornada||42)*5),vd=sal/30,N=novDe(P,e.id);
+  const c=S.config,RD=R0,sal=segs.length>1&&dS?Math.round(segs.reduce((a,x)=>a+x.sal*x.d,0)/dS):salarioEn(e,P),vh=sal/((+c.jornada||42)*5),vd=sal/30,N=novDe(P,e.id);
   const R={e,N,sal,segs,horas:{ord:0,noc:0,df:0,dfNoc:0,hed:0,hen:0,hedf:0,hendf:0},v:{recNoc:0,recDF:0,ext:0,extD:0},faltan:[],malla:{df:0},hmin:{tot:0,df:0,ext:0}};
   for(let ws=weekStart(P.ini);ws<=P.fin;ws=addDays(ws,7)){
     const w=S.mallas[ws];if(!e.excluido&&!(w&&w.asig&&w.asig[e.id]&&w.asig[e.id].some(x=>x)))R.faltan.push(ws);
@@ -3191,7 +3191,7 @@ async function excelFarmaser(){
   const G=[{t:'#',w:5},{t:'NOMBRE DEL EMPLEADO',w:36},{t:'CÉDULA',w:14,txt:true},{t:'BANCO',w:16},{t:'No. CUENTA',w:18,txt:true},{t:'CENTRO DE COSTO',w:18},{t:'CARGO',w:24},{t:'SALARIO MENSUAL',w:14,money:true,tot:true},{t:'DÍAS PERÍODO',w:9,num:true},{t:'DÍAS LABORADOS',w:10,num:true},
     {t:'DEVENGADO',cols:dev},{t:'IBC',w:14,money:true,tot:true},{t:'DEDUCCIONES',cols:ded},
     {t:'TOTAL DEDUCCIONES',w:14,money:true,tot:true,bold:true,fx:r=>`SUM(${L(cDed0)}${r}:${L(cDed0+7)}${r})`},
-    {t:'NETO A PAGAR',w:15,money:true,tot:true,bold:true,fx:r=>`${L(cTD)}${r}-${L(cDed0+8)}${r}`}];
+    {t:'NETO A PAGAR',w:15,money:true,tot:true,bold:true,fx:r=>redU()>1?`ROUND((${L(cTD)}${r}-${L(cDed0+8)}${r})/${redU()},0)*${redU()}`:`${L(cTD)}${r}-${L(cDed0+8)}${r}`}];
   let k=0;const filas=[],tramos=[];
   R.forEach(r=>{const fs=filasNomina(r);if(fs.length>1)tramos.push(r.e.nombre);fs.forEach(f=>{if(f.num)k++;
     const d=[f.basico,f.auxT,f.recDF,f.recNoc,f.extD,f.extN,f.vacP,f.incap,f.lrP];if(usaCom)d.push(f.com);if(usaNs)d.push(f.nsal);
@@ -3694,8 +3694,8 @@ const CONT_DEF={
   apEps:['51056901','Aportes a entidades promotoras de salud EPS','g'],apArl:['51056801','Aportes a administradora de riesgos laborales','g'],apAfp:['51057001','Aporte a fondos de pensión y/o cesantías','g'],apCcf:['51057201','Aportes cajas de compensación familiar','g'],apIcbf:['51057501','Aportes ICBF','g'],apSena:['51057801','Aportes SENA','g'],
   salPagar:['25050501','Salarios por pagar'],eps:['23700501','Aportes a EPS'],afp:['23803001','Fondos de pensiones'],arl:['23700601','Aportes a ARL'],ccf:['23701001','Aportes caja de compensación familiar'],icbf:['23701002','Aportes ICBF'],sena:['23701003','Aportes SENA'],
   ret:['23650501','Retención en la fuente por salarios'],pre:['13652501','Préstamos a trabajadores'],ant:['13300501','Anticipos a trabajadores'],emb:['23704501','Embargos judiciales'],otr:['23809501','Otras deducciones de nómina'],
-  pCes:['25101001','Cesantías consolidadas'],pInt:['25151001','Intereses sobre cesantías'],pPrima:['25200501','Prima de servicios por pagar'],pVac:['25250501','Vacaciones consolidadas'],banco:['11100501','Bancos']};
-const CONT_GRUPOS=[['Gastos de nómina (se cambian los 2 primeros dígitos según el área del empleado: 51 administración, 52 ventas, 72 producción)',['sueldos','extras','com','incap','aux','nsal']],['Gastos de provisiones',['ces','int','prima','vac']],['Gastos de seguridad social y parafiscales',['apEps','apAfp','apArl','apCcf','apIcbf','apSena']],['Pasivos de nómina y deducciones',['salPagar','eps','afp','arl','ccf','icbf','sena','ret','pre','ant','emb','otr']],['Pasivos de prestaciones sociales',['pCes','pInt','pPrima','pVac']],['Bancos',['banco']]];
+  pCes:['25101001','Cesantías consolidadas'],pInt:['25151001','Intereses sobre cesantías'],pPrima:['25200501','Prima de servicios por pagar'],pVac:['25250501','Vacaciones consolidadas'],banco:['11100501','Bancos'],ajG:['53958101','Ajuste al peso (gasto)'],ajI:['42958101','Ajuste al peso (ingreso)']};
+const CONT_GRUPOS=[['Gastos de nómina (se cambian los 2 primeros dígitos según el área del empleado: 51 administración, 52 ventas, 72 producción)',['sueldos','extras','com','incap','aux','nsal']],['Gastos de provisiones',['ces','int','prima','vac']],['Gastos de seguridad social y parafiscales',['apEps','apAfp','apArl','apCcf','apIcbf','apSena']],['Pasivos de nómina y deducciones',['salPagar','eps','afp','arl','ccf','icbf','sena','ret','pre','ant','emb','otr']],['Pasivos de prestaciones sociales',['pCes','pInt','pPrima','pVac']],['Bancos y ajuste al peso',['banco','ajG','ajI']]];
 const CONT_COMP=[['nom','Causación de nómina','NOM'],['ss','Causación de seguridad social','SS'],['prov','Provisiones de prestaciones sociales','PROV'],['pnom','Pago de nómina','PNOM'],['pss','Pago de seguridad social','PSS'],['pprima','Pago de prima de servicios','PPRI']];
 function ctaDe(k,e){const c=S.config,p=((c.contPUC||{})[k])||CONT_DEF[k];let cod=String(p[0]||CONT_DEF[k][0]);const nom=p[1]||CONT_DEF[k][1];
   if(CONT_DEF[k][2]==='g'&&e){const a=((c.contArea||{})[e.id])||c.contAreaDef||'51';if(/^\d\d$/.test(a))cod=a+cod.slice(2)}return [cod,nom]}
@@ -3703,7 +3703,7 @@ function contNit(n){return ((S.config.contNit||{})[nrm(n||'')])||''}
 function contFilasMes(mes){const ci=S.cierres||{},tipos=pilaMes(mes).tipos,out=[];
   empAll().forEach(e=>{if(esContratista(e))return;const parts=tipos.map(t=>{const k=`${mes}_${t}`;if(ci[k]){return ci[k].filas.find(r=>r.e&&r.e.id===e.id)||null}const P=periodo(mes,t);if((e.ingreso&&e.ingreso>P.fin)||(e.retiro&&e.retiro<P.ini)||liqPagaPeriodo(e,P))return null;return liquidar(e,P)}).filter(Boolean);
     if(!parts.length)return;const V=k=>Math.round(parts.reduce((a,r)=>a+(+r[k]||0),0));
-    out.push({e:S.emps[e.id]||e,basico:V('basico')+V('lrP'),vacP:V('vacP'),incap:V('incap'),extras:V('recNoc')+V('recDF')+V('ext'),com:V('com'),aux:V('auxT'),nsal:V('nsal'),salud:V('salud'),pension:V('pension'),fsp:V('fsp'),ret:V('ret'),pre:V('pre'),emb:V('emb'),ant:V('ant'),otr:V('otr'),neto:V('neto'),guardada:tipos.every(t=>ci[`${mes}_${t}`])})});
+    out.push({e:S.emps[e.id]||e,dev:V('dev'),ded:V('ded'),basico:V('basico')+V('lrP'),vacP:V('vacP'),incap:V('incap'),extras:V('recNoc')+V('recDF')+V('ext'),com:V('com'),aux:V('auxT'),nsal:V('nsal'),salud:V('salud'),pension:V('pension'),fsp:V('fsp'),ret:V('ret'),pre:V('pre'),emb:V('emb'),ant:V('ant'),otr:V('otr'),neto:V('neto'),guardada:tipos.every(t=>ci[`${mes}_${t}`])})});
   return {tipos,filas:out}}
 function contComprobantes(mes){const c=S.config,[y,m]=mes.split('-').map(Number),fin=finMes(mes),X=contFilasMes(mes),L=[],nc=(k)=>{const p=(c.contPref||{})[k]||CONT_COMP.find(x=>x[0]===k)[2];return `${p}-${y}${String(m).padStart(2,'0')}`};
   const add=(comp,fecha,k,e,ter,desc,d,cr)=>{d=Math.round(d||0);cr=Math.round(cr||0);let dd=0,cc=0;if(d>0)dd+=d;else cc-=d;if(cr>0)cc+=cr;else dd-=cr;if(!dd&&!cc)return;const [cta,nom]=ctaDe(k,e);L.push({tipo:comp,comp:nc(comp),fecha,cta,nom,id:ter.id||'',ter:ter.n||'',desc,d:dd,c:cc})};
@@ -3714,7 +3714,7 @@ function contComprobantes(mes){const c=S.config,[y,m]=mes.split('-').map(Number)
     add('nom',fin,'pVac',e,t,'Vacaciones disfrutadas',f.vacP,0);
     add('nom',fin,'eps',e,TN(e.eps),'Salud empleado '+(e.nombre||''),0,f.salud);add('nom',fin,'afp',e,TN(e.afp),'Pensión empleado '+(e.nombre||''),0,f.pension+f.fsp);
     add('nom',fin,'ret',e,t,'Retención en la fuente',0,f.ret);add('nom',fin,'pre',e,t,'Descuento préstamo',0,f.pre);add('nom',fin,'ant',e,t,'Descuento anticipo',0,f.ant);add('nom',fin,'emb',e,t,'Embargo',0,f.emb);add('nom',fin,'otr',e,t,'Otras deducciones',0,f.otr);
-    add('nom',fin,'salPagar',e,t,'Neto a pagar',0,f.neto)});
+    {const dif=f.neto-(f.dev-f.ded);if(dif>0)add('nom',fin,'ajG',e,t,'Ajuste al peso (redondeo del neto)',dif,0);else if(dif<0)add('nom',fin,'ajI',e,t,'Ajuste al peso (redondeo del neto)',0,-dif)}add('nom',fin,'salPagar',e,t,'Neto a pagar',0,f.neto)});
   // 2. seguridad social (aportes del empleador = total de la planilla menos lo descontado al trabajador)
   let PL=[];try{PL=pilaMes(mes).filas}catch(x){}const desc=Object.fromEntries(X.filas.map(f=>[f.e.id,f]));
   PL.forEach(p=>{const e=S.emps[p.e.id]||p.e,a=p.ap||{},n=desc[e.id]||{salud:0,pension:0,fsp:0},ds='Aportes '+MESESL[m-1].toLowerCase()+' '+y;

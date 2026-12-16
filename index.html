@@ -1014,7 +1014,21 @@ document.addEventListener('wheel',e=>{const a=document.activeElement;if(a&&a.tag
 /* todas las pestañas conservan dónde iba el usuario al guardar, crear o modificar algo */
 function fijarVistas(){['renderAfil','renderAsis','renderCert','renderContratos','renderEmps','renderHor','renderInicio','renderLiq','renderMalla','renderNomina','renderNov','renderParams','renderPila','renderPrest','renderProv','renderPS','renderSST','renderTH','renderVac','renderLegal'].forEach(nm=>{const f=window[nm];if(typeof f!=='function'||f.__fijo)return;const w=function(){const t=UI.tab;return conservarVista('v-'+t,()=>f.apply(this,arguments))};w.__fijo=true;window[nm]=w})}
 let RENDER_TAB=null;
+
+/* nóminas ya guardadas: salario, auxilio y demás devengados al peso (antes se redondeaban); el neto pagado y las deducciones no cambian */
+function migAlPeso(){try{const c=S.config;if(!c||c.migPeso1||!S.cierres)return false;let n=0;
+  const K=['basico','auxT','vacP','lrP','incap','recNoc','recDF','extD','extN'];
+  Object.entries(S.cierres).forEach(([k,ci])=>{if(!ci||!ci.filas||ci.importada)return;const [mes,t]=k.split('_');if(!/^\d{4}-\d\d$/.test(mes)||!['mensual','q1','q2'].includes(t))return;const P=periodo(mes,t);
+    ci.filas.forEach(f=>{const e=S.emps[f.e&&f.e.id];if(!e)return;let L;try{L=liquidar(e,P)}catch(x){return}if(!L)return;let cambio=false;
+      K.forEach(x=>{const a=+f[x]||0,b=+L[x]||0;if(a!==b&&Math.abs(a-b)<=1000&&(a===0)===(b===0)){f[x]=b;cambio=true}});
+      if(!cambio)return;f.ext=(+f.extD||0)+(+f.extN||0);f.devSal=f.basico+f.vacP+f.lrP+f.incap+f.recNoc+f.recDF+f.ext+(+f.com||0);f.dev=f.devSal+f.auxT+(+f.nsal||0);
+      f.netoExacto=f.dev-(+f.ded||0);f.ajNeto=(+f.neto||0)-f.netoExacto;f.basePrest=f.devSal+f.auxT;
+      const sal=+f.sal||salarioEn(e,P),dB=(f.d&&+f.d.base)||P.dias||30;
+      if(c.red100){f.pr={ces:R0(f.basePrest/12)};f.pr.int=R0(f.pr.ces*.12);f.pr.prima=R0(f.basePrest/12);f.pr.vac=R0((f.basico+f.recNoc+f.vacP)/24);f.pr.baseVac=f.basico+f.recNoc+f.vacP}else{f.pr={ces:R0(f.basePrest*.0833)};f.pr.int=R0(f.pr.ces*.12);f.pr.prima=R0(f.basePrest*.0833);f.pr.vac=R0(sal*.0417*dB/30);f.pr.baseVac=sal*dB/30}
+      f.prTot=f.pr.ces+f.pr.int+f.pr.prima+f.pr.vac;f.costo=f.dev+(+f.apTot||0)+f.prTot;n++})});
+  c.migPeso1=true;if(n)try{bitacora(`Nóminas guardadas: ${n} filas quedaron con salario y auxilio al peso (el neto pagado no cambió)`)}catch(x){}return true}catch(x){console.warn('migAlPeso',x);return false}}
 function render(){
+  if(typeof S!=='undefined'&&S&&S.config&&!S.config.migPeso1&&migAlPeso())saveLocal();
   renderLegal();renderWho();
   if(!['inicio','hor','novedades','nomina','prov','cont','empleados','afil','pila','vac','liq','cert','contratos','th','sst','ps','params'].includes(UI.tab)||!puedeVer(UI.tab))UI.tab=(['inicio','nomina','hor','novedades','prov','empleados','afil','pila','vac','liq','cert','contratos','th','sst'].find(puedeVer))||'params';
   PERM.admin=esAdmin();PERM.cuentas=esAdmin()||!!(ME&&ME.perm&&ME.perm.cuentas);PERM.write=UI.tab==='params'||UI.tab==='inicio'?true:nivel(UI.tab)==='editar';
@@ -3714,7 +3728,7 @@ function contComprobantes(mes){const c=S.config,[y,m]=mes.split('-').map(Number)
     add('nom',fin,'pVac',e,t,'Vacaciones disfrutadas',f.vacP,0);
     add('nom',fin,'eps',e,TN(e.eps),'Salud empleado '+(e.nombre||''),0,f.salud);add('nom',fin,'afp',e,TN(e.afp),'Pensión empleado '+(e.nombre||''),0,f.pension+f.fsp);
     add('nom',fin,'ret',e,t,'Retención en la fuente',0,f.ret);add('nom',fin,'pre',e,t,'Descuento préstamo',0,f.pre);add('nom',fin,'ant',e,t,'Descuento anticipo',0,f.ant);add('nom',fin,'emb',e,t,'Embargo',0,f.emb);add('nom',fin,'otr',e,t,'Otras deducciones',0,f.otr);
-    {const dif=f.neto-(f.dev-f.ded);if(dif>0)add('nom',fin,'ajG',e,t,'Ajuste al peso (redondeo del neto)',dif,0);else if(dif<0)add('nom',fin,'ajI',e,t,'Ajuste al peso (redondeo del neto)',0,-dif)}add('nom',fin,'salPagar',e,t,'Neto a pagar',0,f.neto)});
+    {const dif=f.neto-((f.basico+f.vacP+f.incap+f.extras+f.com+f.aux+f.nsal)-(f.salud+f.pension+f.fsp+f.ret+f.pre+f.emb+f.ant+f.otr));if(dif>0)add('nom',fin,'ajG',e,t,'Ajuste al peso (redondeo del neto)',dif,0);else if(dif<0)add('nom',fin,'ajI',e,t,'Ajuste al peso (redondeo del neto)',0,-dif)}add('nom',fin,'salPagar',e,t,'Neto a pagar',0,f.neto)});
   // 2. seguridad social (aportes del empleador = total de la planilla menos lo descontado al trabajador)
   let PL=[];try{PL=pilaMes(mes).filas}catch(x){}const desc=Object.fromEntries(X.filas.map(f=>[f.e.id,f]));
   PL.forEach(p=>{const e=S.emps[p.e.id]||p.e,a=p.ap||{},n=desc[e.id]||{salud:0,pension:0,fsp:0},ds='Aportes '+MESESL[m-1].toLowerCase()+' '+y;

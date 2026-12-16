@@ -777,7 +777,32 @@ function bindColores(){const sv=()=>{persist('config');aplicarTema();render()};
   const rs=$('#colReset');if(rs)rs.onclick=()=>{delete S.config.colorApp;delete S.config.colorNav;delete S.config.tema;sv()};
   const lg=$('#colLogo');if(lg)lg.onclick=async()=>{const src=S.config.logo||(document.querySelector('header .serLogo, .brand img')||{}).src;if(!src)return toast('Primero cargue el logo de la empresa');const L=await coloresLogo(src);if(!L.length)return toast('No se encontraron colores en el logo');
     S.config.colorApp=L[0];S.config.colorNav=lumin(L[0])>.35?mezcla(L[0],'#000000',.35):(L[1]&&lumin(L[1])<.35?L[1]:mezcla(L[0],'#000000',.18));sv();toast('Colores tomados del logo')}}
-function aplicarMarca(){aplicarTema();if(MODO==='general'){const c=S.config;document.querySelectorAll('#app .serLogo').forEach(i=>{i.src=c.logo||LOGO_NEUTRO;i.alt=c.empresa||'Logo';i.classList.add('cliLogo')});document.querySelectorAll('#app header .ser').forEach(d=>d.hidden=true);document.title=(c.empresa?c.empresa+' · ':'')+'Gestor Talento Humano';return}if(MODO!=='cliente')return;const c=S.config,lg=c.logo||LOGO_NEUTRO;
+/* ===================== hoja membreteada automática (mismo estilo de Escalautos, con el logo, colores y datos de cada empresa) ===================== */
+let MEMB_AUTO={k:'',d:null,p:null};
+function membKey(){const c=S.config,l=logoDoc()||'';return [c.empresa,c.nit,c.direccion,c.ciudad,c.telEmp,c.contacto,c.correoEmp,c.colorDoc,c.colorAcento,l.length,l.slice(-40)].join('|')}
+function membHue(h,deg){h=String(h).replace('#','');let r=parseInt(h.slice(0,2),16)/255,g=parseInt(h.slice(2,4),16)/255,b=parseInt(h.slice(4,6),16)/255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b);let H=0,S=0,L=(mx+mn)/2;
+  if(mx!==mn){const d=mx-mn;S=L>.5?d/(2-mx-mn):d/(mx+mn);H=mx===r?(g-b)/d+(g<b?6:0):mx===g?(b-r)/d+2:(r-g)/d+4;H/=6}H=(H+deg/360)%1;S=Math.max(S,.55);L=Math.min(Math.max(L,.42),.55);
+  const f=(p,q,t)=>{if(t<0)t+=1;if(t>1)t-=1;return t<1/6?p+(q-p)*6*t:t<1/2?q:t<2/3?p+(q-p)*(2/3-t)*6:p},q=L<.5?L*(1+S):L+S-L*S,p=2*L-q;return '#'+[f(p,q,H+1/3),f(p,q,H),f(p,q,H-1/3)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('')}
+async function membreteAuto(){if(MODO==='escalautos'&&MEMB_ESC)return null;const k=membKey();if(MEMB_AUTO.k===k&&MEMB_AUTO.d)return MEMB_AUTO.d;if(MEMB_AUTO.k===k&&MEMB_AUTO.p)return MEMB_AUTO.p;
+  const run=(async()=>{const c=S.config,W=1275,H=1650,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);
+    const K='#'+DC(),AC=c.colorAcento||membHue(K,140),tint=(a)=>{const h=K.replace('#','');return `rgba(${parseInt(h.slice(0,2),16)},${parseInt(h.slice(2,4),16)},${parseInt(h.slice(4,6),16)},${a})`};
+    // franja izquierda con patrón
+    const SW=118;x.fillStyle=K;x.fillRect(0,0,SW,H);x.save();x.beginPath();x.rect(0,0,SW,H);x.clip();x.strokeStyle='rgba(255,255,255,.16)';x.fillStyle='rgba(255,255,255,.16)';x.lineWidth=4;
+    for(let row=0,y=10;y<H+60;row++,y+=68){for(let xx=(row%2?-24:10);xx<SW+40;xx+=68){x.beginPath();x.roundRect?x.roundRect(xx,y,36,36,10):x.rect(xx,y,36,36);x.stroke();x.beginPath();x.arc(xx+18,y+18,5,0,Math.PI*2);x.fill()}}x.restore();
+    // logo arriba a la derecha
+    const lg=logoDoc();if(lg){await new Promise(ok=>{const im=new Image();im.onload=()=>{const mw=380,mh=130;let w=im.width,h=im.height,s=Math.min(mw/w,mh/h);w*=s;h*=s;x.drawImage(im,W-75-w,60+(mh-h)/2,w,h);ok()};im.onerror=ok;im.src=lg})}
+    else{x.fillStyle=K;x.font='bold 34px Helvetica,Arial,sans-serif';x.textAlign='right';x.fillText((c.empresa||'').toUpperCase(),W-75,120)}
+    // cuña inferior derecha (acento + color principal)
+    x.fillStyle=AC;x.beginPath();x.moveTo(SW,H);x.lineTo(SW,H-70);x.lineTo(W*.60,H-150);x.lineTo(W*.66,H);x.closePath();x.fill();
+    x.fillStyle=K;x.beginPath();x.moveTo(W*.36,H);x.lineTo(W,H-330);x.lineTo(W,H);x.closePath();x.fill();
+    x.fillStyle=tint(.35);x.beginPath();x.moveTo(W*.36,H);x.lineTo(W,H-330);x.lineTo(W,H-300);x.lineTo(W*.42,H);x.closePath();x.fill();
+    // datos de la empresa
+    const L=[c.nit?'NIT: '+c.nit:'',c.ciudad||'',c.direccion||'',(c.telEmp||c.contacto)?'Celular: '+(c.telEmp||c.contacto):'',c.correoEmp||''].filter(Boolean);
+    x.fillStyle='#fff';x.textAlign='right';x.font='bold 19px Helvetica,Arial,sans-serif';let y=H-40-(L.length-1)*30;
+    L.forEach((t,i)=>{x.fillText(t,W-70,y);if(i===L.length-1&&/@/.test(t)){const w=x.measureText(t).width;x.fillRect(W-70-w,y+4,w,2)}y+=30});
+    const d={tipo:'img',data:cv.toDataURL('image/jpeg',.9),mt:3.6,mb:4.6,mi:3.0,auto:1};MEMB_AUTO={k,d,p:null};return d})();
+  MEMB_AUTO={k,d:null,p:run};try{return await run}catch(e){MEMB_AUTO={k:'',d:null,p:null};return null}}
+function aplicarMarca(){setTimeout(()=>{try{membreteAuto()}catch(e){}},400);aplicarTema();if(MODO==='general'){const c=S.config;document.querySelectorAll('#app .serLogo').forEach(i=>{i.src=c.logo||LOGO_NEUTRO;i.alt=c.empresa||'Logo';i.classList.add('cliLogo')});document.querySelectorAll('#app header .ser').forEach(d=>d.hidden=true);document.title=(c.empresa?c.empresa+' · ':'')+'Gestor Talento Humano';return}if(MODO!=='cliente')return;const c=S.config,lg=c.logo||LOGO_NEUTRO;
   document.querySelectorAll('.serLogo').forEach(i=>{i.src=lg;i.alt=c.empresa||'Logo';i.classList.add('cliLogo')});document.title='Gestor Talento Humano'+(c.empresa?' · '+c.empresa:'');
   try{localStorage.setItem(LKEY+'.marca',JSON.stringify({n:c.empresa||'',l:c.logo||'',k:c.colorDoc||''}))}catch(e){}}
 function renderLegal(){
@@ -4485,6 +4510,7 @@ async function generarDocx(body,titulo,nombre,tipo,opt={}){
   let zip;let dz=tipo?disenoDe(tipo):null;if(dz&&MODO==='escalautos'&&!(await disTieneMembrete(dz)))dz=null;
   if(dz&&dz.tipo==='docx'){try{zip=await docxConPlantilla(dz,body,titulo)}catch(e){toast('No se pudo usar el Word del diseño; revise el archivo en Parámetros');return}}
   else if(dz&&dz.tipo==='img')zip=await docxConFondo(dz,body,opt.pg);
+  else if(!dz&&!opt.pg&&tipo!=='liq'&&!(MODO==='escalautos'&&MEMB_ESC)&&(dz=await membreteAuto().catch(()=>null)))zip=await docxConFondo(dz,body,opt.pg);
   else if(MODO==='escalautos'&&!opt.pg){
     zip=await JSZip.loadAsync(TPL_DOCX,{base64:true});
     zip.file('word/document.xml',(await zip.file('word/document.xml').async('string')).replace('{{BODY}}',body));
@@ -4515,7 +4541,7 @@ let DCX=null;/* color de la empresa para la liquidación: Escalautos morado clar
 const colorLiq=()=>{const c=S.config;return c.colorLiq||(MODO==='escalautos'?'#9575CD':(c.colorApp||c.colorDoc||'#1D3F99'))};
 const DC=()=>((DCX||S.config.colorDoc||'#1D3F99').replace('#','').toUpperCase());
 const DS=()=>{const h=DC(),v=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)||0).map(x=>Math.round(x+(255-x)*.86));return v.map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase()};
-const disenoPdf=t=>{const d=disenoDe(t);if(d&&d.tipo==='img')return d;return MEMB_ESC?{tipo:'img',data:MEMB_ESC,mt:3.4,mb:3.6,mi:2.8,app:1}:d};
+const disenoPdf=t=>{const d=disenoDe(t);if(d&&d.tipo==='img')return d;if(MODO==='escalautos'&&MEMB_ESC)return {tipo:'img',data:MEMB_ESC,mt:3.4,mb:3.6,mi:2.8,app:1};if(!d&&t!=='liq'&&MEMB_AUTO.k===membKey()&&MEMB_AUTO.d)return MEMB_AUTO.d;return d};
 const disenoDe=t=>{const c=S.config,d=(c.disenos||{})[t];if(!d||!d.id)return null;const a=(c.disArch||{})[d.id];return a?{...a,...d}:null};
 const NS_W='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
 async function docxConPlantilla(dz,body,titulo){
@@ -4843,7 +4869,7 @@ function partesNoProrr(e,o){const tc=t=>String(t||'').toLowerCase().replace(/(^|
       'Hasta la fecha de terminación, el contrato continúa vigente con todas sus obligaciones. Agradecemos los servicios prestados a la empresa.'],
     cierre:'Cordialmente,',firma:['____________________________',(c.repLegal||c.firmante||'').toUpperCase(),c.repLegal?'Representante Legal':(c.cargoFirmante||'Representante Legal')],firmaLinea:true,recibido:true}}
 /* carta en PDF sobre la hoja membreteada (una hoja) */
-async function cartaPDF(X,nombre,PL){
+async function cartaPDF(X,nombre,PL){try{if(!disenoDe('cert'))await membreteAuto()}catch(e){}
   PL=PL||await cargarPdfLib();const {PDFDocument,StandardFonts,rgb}=PL,c=S.config,doc=await PDFDocument.create(),W=612,H=792,pg=doc.addPage([W,H]),NEG=rgb(.07,.07,.07);
   const serif=SERIF_F.test(fuenteDe('cert')),FN=await doc.embedFont(serif?StandardFonts.TimesRoman:StandardFonts.Helvetica),FB=await doc.embedFont(serif?StandardFonts.TimesRomanBold:StandardFonts.HelveticaBold);doc.setTitle(nombre);doc.setAuthor(c.empresa||'');
   const FRL=(X.firma||[]).some(t=>esRepLegal(t,c))?await pdfFirmaRL(doc,c):null;const cm=v=>v*72/2.54,dz=disenoPdf('cert'),img=async d=>{const m=String(d||'').match(/^data:image\/(png|jpe?g);base64,(.*)$/);if(!m)return null;try{return m[1]==='png'?await doc.embedPng(fromB64(m[2])):await doc.embedJpg(fromB64(m[2]))}catch(e){return null}};

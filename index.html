@@ -639,7 +639,9 @@ function periodo(mes,tipo){
   return {ini:`${y}-${p(m)}-${p(a)}`,fin:`${y}-${p(m)}-${p(b)}`,dias:tipo==='mensual'?30:15,y,m,tipo,key:`${mes}_${tipo}`};
 }
 const salActual=e=>salarioEn(e,{ini:todayCO()})||+e.salario||0;
-function salarioEn(e,P){let v=+e.salario||0,d='';(e.salarios||[]).forEach(x=>{if(x.desde<=P.ini&&x.desde>=d){v=+x.valor;d=x.desde}});return v}
+function salCierre(e,f){try{const ci=typeof S!=='undefined'&&S&&S.cierres;if(!ci||!f||!e)return 0;const m=String(f).slice(0,7),ord=+String(f).slice(8,10)>15?['q2','mensual','q1']:['q1','mensual','q2'];
+  for(const t of ord){const C=ci[m+'_'+t];if(C&&C.filas){const r=C.filas.find(x=>x.e&&x.e.id===e.id);if(r&&+r.sal>0&&!(r.segs&&r.segs.length>1))return +r.sal}}}catch(x){}return 0}
+function salarioEn(e,P){let v=+e.salario||0,d='';(e.salarios||[]).forEach(x=>{if(x.desde<=P.ini&&x.desde>=d){v=+x.valor;d=x.desde}});if(!d&&P&&P.ini&&P.ini<todayCO().slice(0,8)+'01'){const cs=salCierre(e,P.ini);if(cs)v=cs}return v}
 /* tramos de salario dentro del periodo cuando hay un cambio de salario a mitad de mes */
 function segmentosSal(e,P){const ch=[...new Set((e.salarios||[]).filter(x=>x.desde>P.ini&&x.desde<=P.fin).map(x=>x.desde))].sort(),cortes=[P.ini,...ch];
   return cortes.map((a,i)=>{const b=i<cortes.length-1?addDays(cortes[i+1],-1):P.fin;return {desde:a,hasta:b,sal:salarioEn(e,{ini:a}),d:d360(a,b)}}).filter(x=>x.d>0)}
@@ -3643,7 +3645,7 @@ function renderEmps(){
     {const dc=$('#eDoc').value.replace(/\D/g,''),nn=nrm(nom).replace(/\s+/g,' ').trim(),otro=empAll().find(x=>x.id!==id&&((dc&&String(x.doc||'').replace(/\D/g,'')===dc)||nrm(x.nombre||'').replace(/\s+/g,' ').trim()===nn));
      if(otro){const porDoc=dc&&String(otro.doc||'').replace(/\D/g,'')===dc;toast(`No se guardó: ${porDoc?'esa cédula ya es de':'ya existe'} ${otro.nombre}${otro.retiro?' (retirado el '+fCorta(otro.retiro)+')':''}. Si es la misma persona, use «Editar» en su fila.`);
        const f=porDoc?$('#eDoc'):$('#eNom');if(f){f.setAttribute('aria-invalid','true');f.focus()}return}}
-    const prev=S.emps[id],salN=+$('#eSal').value||0,salAnt=prev?salActual(prev):0,conHist=!!(prev&&(prev.salarios||[]).some(x=>x.desde<=todayCO()));let salMsg='';
+    const prev=S.emps[id],salN=+$('#eSal').value||0,salAnt=prev?salActual(prev):0,conHist=!!(prev&&((prev.salarios||[]).some(x=>x.desde<=todayCO())||(+prev.salario>0&&salN&&Math.round(+prev.salario)!==Math.round(salN)&&(prev.ingreso||'')<todayCO().slice(0,8)+'01')));let salMsg='';
     S.emps[id]={...(S.emps[id]||{}),id,nombre:nom,tipoDoc:($('#eTd')||{}).value||'CC',sexo:$('#eSx')?$('#eSx').value:((S.emps[id]||{}).sexo||''),doc:$('#eDoc').value.trim(),cargo:$('#eCar').value.trim(),sede:$('#eSede').value,salario:conHist?(+prev.salario||salN):salN,eps:$('#eEps').value.trim(),afp:$('#eAfp').value.trim(),fces:$('#eFc').value.trim(),nacimiento:$('#eNac').value,tel:$('#eTel').value.trim(),correo:$('#eMail').value.trim(),dir:$('#eDir').value.trim(),emerNombre:$('#eEmN').value.trim(),emerPar:$('#eEmP').value.trim(),emerTel:$('#eEmT').value.trim(),arl:$('#eArl').value,contrato:$('#eCon').value.trim(),ingreso:$('#eIng').value,retiro:$('#eRet').value,cumple:$('#eCum').value.trim(),obs:$('#eObs').value.trim(),excluido:$('#eExc').checked,sinRecDF:$('#eSrd').checked,aux:$('#eAux').checked,activo:true};
     if(conHist&&salN&&Math.round(salN)!==Math.round(salAnt)){const ini=todayCO().slice(0,8)+'01',L=(S.emps[id].salarios||[]).filter(x=>x.desde!==ini);L.push({desde:ini,valor:salN});S.emps[id].salarios=L.sort((a,b)=>a.desde<b.desde?-1:1);salMsg=`Salario de ${money(salN)} desde el ${fCorta(ini)}. Si el cambio es desde otra fecha, use «Nuevo salario» y «Aumento desde».`}
     const ns=+$('#eNs').value,nd=$('#eNsD').value;if(ns&&nd){const L=(S.emps[id].salarios||[]).filter(x=>x.desde!==nd);L.push({desde:nd,valor:ns});S.emps[id].salarios=L.sort((a,b)=>a.desde<b.desde?-1:1)}else if(ns||nd){toast('Para programar un aumento escriba el valor y la fecha');}
@@ -4878,16 +4880,18 @@ function calcLiq(e,F){
   const promV=F.promVac!=null?+F.promVac||0:prom;
   const L={sal,aux,prom,promV,base:sal+aux+prom,baseVac:sal+promV,baseInd:sal+prom,items:[],ded:[],per:[]};
   const iniC=maxF(ing,`${y}-01-01`),iniP=maxF(ing,sem),aus=+F.lnrA||0,ausP=+F.lnrS||0;
+  {const sbC=salarioBase(e,iniC,F.retiro,false),sbP=salarioBase(e,iniP,F.retiro,true);
+   L.baseCes=sbC.prom?sbC.v+auxProm(e,iniC,F.retiro,aux)+prom:L.base;L.basePrima=sbP.prom?sbP.v+auxProm(e,iniP,F.retiro,aux)+prom:L.base;L.notaCes=sbC.prom?sbC.nota:'';L.notaPrima=sbP.prom?sbP.nota:''}
   const dC=Math.max(0,d360(iniC,F.retiro)-aus),dP=F.primaPagada?0:Math.max(0,d360(iniP,F.retiro)-ausP),dT=d360(ing,F.retiro);
   const ausT=F.lnrT!=null?+F.lnrT||0:aus,vT=Math.max(0,dT-ausT)/360*15,vP=Math.max(0,vT-(+F.vacDisf||0)); // las licencias no remuneradas no suman tiempo de vacaciones
   L.tiempo=dT;L.vacCaus=vT;L.vacPend=vP;L.aus=aus;
   L.per=[{c:'Prima de servicios',ini:iniP,fin:F.retiro,d:dP},{c:'Cesantías',ini:iniC,fin:F.retiro,d:dC},{c:'Intereses a las cesantías',ini:iniC,fin:F.retiro,d:dC},{c:'Vacaciones',ini:ing,fin:F.retiro,d:Math.round(vT*100)/100,extra:`${+F.vacDisf||0} tomados · ${(Math.round(vP*100)/100).toLocaleString('es-CO')} pendientes`}];
   const it=(c,b,div,d,v,n='')=>L.items.push({c,b,div,d,v,n});
   it('Vacaciones pendientes',L.baseVac,30,Math.round(vP*100)/100,C100(L.baseVac/30*vP));
-  const ces=C100(L.base/360*dC);it('Cesantías',L.base,360,dC,ces);
+  const ces=C100(L.baseCes/360*dC);it('Cesantías',L.baseCes,360,dC,ces,L.notaCes?'base con salario promedio':'');
   it('Intereses de cesantías',ces,360,dC,C100(ces/360*dC*0.12),'× 12 %');
   if(F.cesAnt){const ya=String(+y-1),dA=d360(maxF(ing,`${ya}-01-01`),`${ya}-12-31`);if(dA>0&&ing<=`${ya}-12-31`){const cA=C100(L.base/360*dA);it(`Cesantías ${ya} no consignadas`,L.base,360,dA,cA);it(`Intereses cesantías ${ya}`,cA,360,dA,C100(cA/360*dA*0.12),'× 12 %')}}
-  if(!F.primaPagada)it('Prima de servicios',L.base,360,dP,C100(L.base/360*dP));
+  if(!F.primaPagada)it('Prima de servicios',L.basePrima,360,dP,C100(L.basePrima/360*dP),L.notaPrima?'base con salario promedio del semestre':'');
   const fal=Math.max(0,+F.faltas||0),ds=Math.max(0,(+F.diasSal||0)-fal);let salP=0;
   L.diasSal=ds;L.faltas=fal;
   if(ds){const per=F.salIni?` (${fCorta(F.salIni)} al ${fCorta(F.retiro)}${fal?`, menos ${fal} día(s) no laborado(s)`:''})`:(fal?` (menos ${fal} día(s) no laborado(s))`:'');salP=C100(sal/30*ds);it('Salario días laborados'+per,sal,30,ds,salP);if(aux)it('Auxilio de transporte días laborados',aux,30,ds,C100(aux/30*ds));
@@ -5306,18 +5310,20 @@ const PS={tipo:'prima',anio:+todayCO().slice(0,4),sem:+todayCO().slice(5,7)<=6?1
 function mesesEntre(ini,fin){const out=[];let [y,m]=ini.split('-').map(Number);const [y2,m2]=fin.split('-').map(Number);while(y<y2||(y===y2&&m<=m2)){out.push(`${y}-${String(m).padStart(2,'0')}`);m++;if(m>12){m=1;y++}}return out}
 const finMes=mes=>{const [y,m]=mes.split('-').map(Number);return ymd(new Date(Date.UTC(y,m,0)))};
 /* salario base: art. 253 CST (cesantías) y art. 306 (prima): si el salario no varió en los últimos 3 meses se toma el último; si varió, el promedio del periodo */
-function salarioBase(e,ini,fin){
-  const ult=salarioEn(e,{ini:fin}),cambioReal=(e.salarios||[]).filter(x=>x.desde>addDays(fin,-90)&&x.desde<=fin&&x.desde>(e.ingreso||'')&&Math.round(salarioEn(e,{ini:addDays(x.desde,-1)}))!==Math.round(+x.valor)).sort((a,b)=>a.desde<b.desde?-1:1),cambio=cambioReal[0];
-  if(!cambio)return {v:ult,nota:'último salario'};
+function salarioBase(e,ini,fin,sem){
+  const VD=sem?addDays(ini,-1):addDays(fin,-90),ult=salarioEn(e,{ini:fin}),varCierre=mesesEntre(maxF(ini,VD),fin).map(m=>maxF(ini,m+'-01')).find(a=>Math.round(salarioEn(e,{ini:a}))!==Math.round(ult)),cambioReal=(e.salarios||[]).filter(x=>x.desde>VD&&x.desde<=fin&&x.desde>(e.ingreso||'')&&Math.round(salarioEn(e,{ini:addDays(x.desde,-1)}))!==Math.round(+x.valor)).sort((a,b)=>a.desde<b.desde?-1:1),cambio=cambioReal[0];
+  if(!cambio&&!varCierre)return {v:ult,nota:'último salario'};
   let t=0,d=0;mesesEntre(ini,fin).forEach(m=>{const a=maxF(ini,m+'-01'),b=finMes(m)<fin?finMes(m):fin,dd=d360(a,b);t+=salarioEn(e,{ini:a})*dd;d+=dd});
-  return {v:d?Math.round(t/d):ult,nota:`promedio: el salario cambió de ${money(salarioEn(e,{ini:addDays(cambio.desde,-1)}))} a ${money(+cambio.valor)} el ${fCorta(cambio.desde)}, dentro de los 3 meses antes del corte (${fCorta(fin)})`};
+  return {v:d?Math.round(t/d):ult,prom:true,nota:cambio?`promedio: el salario cambió de ${money(salarioEn(e,{ini:addDays(cambio.desde,-1)}))} a ${money(+cambio.valor)} el ${fCorta(cambio.desde)}, ${sem?'dentro del semestre':'dentro de los 3 meses antes del corte'} (${fCorta(fin)})`:`promedio: el salario de ${fCorta(varCierre)} (${money(salarioEn(e,{ini:varCierre}))}) es distinto al actual (${money(ult)}); varió ${sem?'dentro del semestre':'en los 3 meses antes del corte'} (${fCorta(fin)})`};
 }
 /* variables salariales (recargos, extras, comisiones): promedio mensual de los meses registrados del periodo */
 function variablesBase(e,ini,fin,soloCom){let t=0,n=0,lnr=0;mesesEntre(ini,fin).forEach(m=>{if(e.ingreso&&e.ingreso.slice(0,7)>m)return;const d=datosMes(e,m);lnr+=d.lnr;if(d.has){t+=soloCom?d.com:d.v;n++}});return {v:n?Math.round(t/n):0,meses:n,lnr}}
+function auxProm(e,ini,fin,def){const c=S.config;if(e.aux===false)return 0;let t=0,d=0;mesesEntre(ini,fin).forEach(m=>{const a=maxF(ini,m+'-01'),b=finMes(m)<fin?finMes(m):fin,dd=d360(a,b);t+=(salarioEn(e,{ini:a})<=2*c.smmlv?c.aux:0)*dd;d+=dd});return d?Math.round(t/d):def}
 function calcPrest(e,tipo,ini,fin){
   const c=S.config,iniE=maxF(ini,e.ingreso||ini),finE=e.retiro&&e.retiro<fin?e.retiro:fin;
   if(finE<iniE)return null;
-  const sb=salarioBase(e,iniE,finE),vb=variablesBase(e,iniE,finE),aux=(e.aux!==false&&sb.v<=2*c.smmlv)?c.aux:0;
+  const sb=salarioBase(e,iniE,finE,tipo==='prima'),vb=variablesBase(e,iniE,finE);let aux=(e.aux!==false&&sb.v<=2*c.smmlv)?c.aux:0;
+  if(sb.prom)aux=auxProm(e,iniE,finE,aux);
   // art. 53 CST: las suspensiones (licencias no remuneradas) se descuentan en cesantías y vacaciones; la prima de servicios no se afecta
   const lnrD=tipo==='prima'?0:vb.lnr,base=sb.v+vb.v+aux,dias=Math.max(0,d360(iniE,finE)-lnrD);
   const r={e,ini:iniE,fin:finE,sal:sb.v,salNota:sb.nota,varp:vb.v,meses:vb.meses,aux,base,lnr:lnrD,dias};

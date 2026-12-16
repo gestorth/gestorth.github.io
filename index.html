@@ -241,6 +241,7 @@ td.wrap{white-space:normal;min-width:160px;font-size:.8rem}
     <button class="free" role="tab" data-tab="nomina" aria-selected="false"><span class="tn">5</span><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg><span class="tl">Nómina</span></button>
     <button class="free" role="tab" data-tab="pila" aria-selected="false"><span class="tn">6</span><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span class="tl">Planilla seguridad social</span></button>
     <button class="free" role="tab" data-tab="prov" aria-selected="false"><span class="tn">7</span><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18"/><rect x="5" y="12" width="3" height="6"/><rect x="10.5" y="8" width="3" height="10"/><rect x="16" y="4" width="3" height="14"/></svg><span class="tl">Provisiones</span></button>
+    <button class="free" role="tab" data-tab="cont" aria-selected="false"><span class="tn">7.1</span><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h3M13 11h3M8 15h3M13 15h3"/></svg><span class="tl">Contabilidad</span></button>
     <button class="free" role="tab" data-tab="vac" aria-selected="false"><span class="tn">8</span><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span class="tl">Control de vacaciones</span></button>
     <button class="free" role="tab" data-tab="liq" aria-selected="false"><span class="tn">9</span><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h8"/><path d="M10 12h11M18 9l3 3-3 3"/></svg><span class="tl">Retiros y liquidaciones</span></button>
     <button class="free" role="tab" data-tab="cert" aria-selected="false"><span class="tn">10</span><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="6"/><path d="M9 14.5 7.5 22 12 19.5 16.5 22 15 14.5"/></svg><span class="tl">Certificaciones</span></button>
@@ -258,6 +259,7 @@ td.wrap{white-space:normal;min-width:160px;font-size:.8rem}
   <section id="v-novedades"></section>
   <section id="v-nomina" hidden></section>
   <section id="v-prov" hidden></section>
+  <section id="v-cont" hidden></section>
   <section id="v-empleados" hidden></section>
   <section id="v-afil" hidden></section>
   <section id="v-pila" hidden></section>
@@ -566,7 +568,7 @@ function panelArchivo(){const t=FS.t||localStorage.getItem(FS_K);
 function bindArchivo(){const a=$('#fsPick');if(a)a.onclick=fsElegir;const b=$('#fsOff');if(b)b.onclick=fsQuitar;const c=$('#fsOn2');if(c)c.onclick=fsActivar}
 const esAdmin=()=>!ME||ME.rol==='admin';
 const nivel=t=>esAdmin()?'editar':((ME.perm||{})[t]||'no');
-function puedeVer(t){if(t==='ps'&&!PS_ON())return false;return t==='params'||t==='inicio'||nivel(t)!=='no'}
+function puedeVer(t){if(t==='ps'&&!PS_ON())return false;if(t==='cont')return esAdmin()||nivel('cont')!=='no'||nivel('prov')!=='no';return t==='params'||t==='inicio'||nivel(t)!=='no'}
 /* varias empresas (versión general) */
 let DATA={empresas:{},actual:null};
 function sync(){if(MODO==='general'&&DATA.actual&&DATA.empresas[DATA.actual])DATA.empresas[DATA.actual]={...DATA.empresas[DATA.actual],config:S.config,emps:S.emps,cuentas:S.cuentas,nov:S.nov,liq:S.liq,prest:S.prest||{},cierres:S.cierres||{},th:S.th||{disc:[],perm:[],dot:[]},hor:S.hor||{},asis:S.asis||{},pilaEd:S.pilaEd||{},log:S.log||[],incap:S.incap||{},sst:S.sst||{},ps:S.ps||{}}}
@@ -1014,12 +1016,12 @@ function fijarVistas(){['renderAfil','renderAsis','renderCert','renderContratos'
 let RENDER_TAB=null;
 function render(){
   renderLegal();renderWho();
-  if(!['inicio','hor','novedades','nomina','prov','empleados','afil','pila','vac','liq','cert','contratos','th','sst','ps','params'].includes(UI.tab)||!puedeVer(UI.tab))UI.tab=(['inicio','nomina','hor','novedades','prov','empleados','afil','pila','vac','liq','cert','contratos','th','sst'].find(puedeVer))||'params';
+  if(!['inicio','hor','novedades','nomina','prov','cont','empleados','afil','pila','vac','liq','cert','contratos','th','sst','ps','params'].includes(UI.tab)||!puedeVer(UI.tab))UI.tab=(['inicio','nomina','hor','novedades','prov','empleados','afil','pila','vac','liq','cert','contratos','th','sst'].find(puedeVer))||'params';
   PERM.admin=esAdmin();PERM.cuentas=esAdmin()||!!(ME&&ME.perm&&ME.perm.cuentas);PERM.write=UI.tab==='params'||UI.tab==='inicio'?true:nivel(UI.tab)==='editar';
   document.querySelectorAll('nav.tabs[role=tablist] button').forEach(b=>{b.hidden=!puedeVer(b.dataset.tab);if(b.dataset.tab==='params'){b.querySelector('.tl').textContent=esAdmin()?'Parámetros y usuarios':'Mi contraseña';b.querySelector('.tn').textContent=PS_ON()?'15':'14'}b.setAttribute('aria-selected',b.dataset.tab===UI.tab)});
   {const gh=$('#goHome');if(gh){gh.hidden=UI.tab==='inicio';gh.onclick=()=>{UI.tab='inicio';saveUI();render();scrollTo({top:0})}}}
-  ['inicio','hor','novedades','nomina','prov','empleados','afil','pila','vac','liq','cert','contratos','th','sst','ps','params'].forEach(t=>$('#v-'+t).hidden=t!==UI.tab);
-  setTimeout(()=>ojos(),0);const RV=({inicio:renderInicio,afil:renderAfil,prov:renderProv,hor:renderHor,asis:renderAsis,th:renderTH,sst:renderSST,contratos:renderContratos,ps:renderPS,pila:renderPila,novedades:renderNov,nomina:renderNomina,empleados:renderEmps,vac:renderVac,liq:renderLiq,cert:renderCert,params:renderParams});try{const mismo=RENDER_TAB===UI.tab;RENDER_TAB=UI.tab;mismo?conservarVista('v-'+UI.tab,RV[UI.tab]):RV[UI.tab]()}catch(er){console.error(er);const v=$('#v-'+UI.tab);if(v)v.innerHTML=`<div class="alert" role="alert"><b>No se pudo mostrar esta pestaña.</b> Tome una foto de este recuadro y envíela para corregirlo.<pre style="white-space:pre-wrap;font-size:.75rem;margin:8px 0 0">${esc(String(er&&er.message||er))}\n${esc(String(er&&er.stack||'').split('\n').slice(1,4).join('\n'))}</pre></div>`}
+  ['inicio','hor','novedades','nomina','prov','cont','empleados','afil','pila','vac','liq','cert','contratos','th','sst','ps','params'].forEach(t=>{const v=$('#v-'+t);if(v)v.hidden=t!==UI.tab});
+  setTimeout(()=>ojos(),0);const RV=({inicio:renderInicio,afil:renderAfil,prov:renderProv,cont:renderCont,hor:renderHor,asis:renderAsis,th:renderTH,sst:renderSST,contratos:renderContratos,ps:renderPS,pila:renderPila,novedades:renderNov,nomina:renderNomina,empleados:renderEmps,vac:renderVac,liq:renderLiq,cert:renderCert,params:renderParams});try{const mismo=RENDER_TAB===UI.tab;RENDER_TAB=UI.tab;mismo?conservarVista('v-'+UI.tab,RV[UI.tab]):RV[UI.tab]()}catch(er){console.error(er);const v=$('#v-'+UI.tab);if(v)v.innerHTML=`<div class="alert" role="alert"><b>No se pudo mostrar esta pestaña.</b> Tome una foto de este recuadro y envíela para corregirlo.<pre style="white-space:pre-wrap;font-size:.75rem;margin:8px 0 0">${esc(String(er&&er.message||er))}\n${esc(String(er&&er.stack||'').split('\n').slice(1,4).join('\n'))}</pre></div>`}
   lockUI();
 }
 document.querySelectorAll('nav.tabs[role=tablist] button').forEach(b=>b.onclick=()=>{UI.tab=b.dataset.tab;saveUI();render();scrollTo({top:0})});
@@ -3683,6 +3685,120 @@ function proxCumple(e){const md=cumpleMD(e);if(!md)return null;const hoy=todayCO
 function panelCumples(){const L=empList().map(e=>({e,c:proxCumple(e)})).filter(x=>x.c&&x.c.dias<=31).sort((a,b)=>a.c.dias-b.c.dias);
   const sin=empList().filter(e=>!cumpleMD(e)).length;
   return `<div class="section"><h2 style="margin-bottom:10px">Cumpleaños de los próximos 30 días</h2>${L.length?`<div class="chips">${L.map(x=>`<span class="panel" style="padding:8px 12px;display:flex;flex-direction:column;gap:2px;min-width:180px"><b>${esc(x.e.nombre)}</b><span class="status">${cumpleTxt(x.e)}${x.c.edad?` · cumple ${x.c.edad}`:''}</span>${x.c.dias===0?'<span class="pill good">¡Hoy!</span>':`<span class="pill">en ${x.c.dias} día${x.c.dias===1?'':'s'}</span>`}</span>`).join('')}</div>`:'<p class="note">Nadie cumple años en los próximos 30 días.</p>'}${sin?`<p class="note">${sin} empleado${sin===1?' no tiene':'s no tienen'} fecha de cumpleaños registrada.</p>`:''}</div>`}
+
+/* ===================== contabilidad de nómina (comprobantes tipo Siigo) ===================== */
+const CTB={mes:null,comp:'todos'};
+const CONT_DEF={
+  sueldos:['51050601','Sueldos','g'],extras:['51051501','Horas extras y recargos','g'],com:['51051801','Comisiones','g'],incap:['51052401','Incapacidades','g'],aux:['51052701','Auxilio de transporte','g'],nsal:['51054801','Bonificaciones','g'],
+  ces:['51053001','Cesantías','g'],int:['51053301','Intereses sobre cesantías','g'],prima:['51053601','Prima de servicios','g'],vac:['51053901','Vacaciones','g'],
+  apEps:['51056901','Aportes a entidades promotoras de salud EPS','g'],apArl:['51056801','Aportes a administradora de riesgos laborales','g'],apAfp:['51057001','Aporte a fondos de pensión y/o cesantías','g'],apCcf:['51057201','Aportes cajas de compensación familiar','g'],apIcbf:['51057501','Aportes ICBF','g'],apSena:['51057801','Aportes SENA','g'],
+  salPagar:['25050501','Salarios por pagar'],eps:['23700501','Aportes a EPS'],afp:['23803001','Fondos de pensiones'],arl:['23700601','Aportes a ARL'],ccf:['23701001','Aportes caja de compensación familiar'],icbf:['23701002','Aportes ICBF'],sena:['23701003','Aportes SENA'],
+  ret:['23650501','Retención en la fuente por salarios'],pre:['13652501','Préstamos a trabajadores'],ant:['13300501','Anticipos a trabajadores'],emb:['23704501','Embargos judiciales'],otr:['23809501','Otras deducciones de nómina'],
+  pCes:['25101001','Cesantías consolidadas'],pInt:['25151001','Intereses sobre cesantías'],pPrima:['25200501','Prima de servicios por pagar'],pVac:['25250501','Vacaciones consolidadas'],banco:['11100501','Bancos']};
+const CONT_GRUPOS=[['Gastos de nómina (se cambian los 2 primeros dígitos según el área del empleado: 51 administración, 52 ventas, 72 producción)',['sueldos','extras','com','incap','aux','nsal']],['Gastos de provisiones',['ces','int','prima','vac']],['Gastos de seguridad social y parafiscales',['apEps','apAfp','apArl','apCcf','apIcbf','apSena']],['Pasivos de nómina y deducciones',['salPagar','eps','afp','arl','ccf','icbf','sena','ret','pre','ant','emb','otr']],['Pasivos de prestaciones sociales',['pCes','pInt','pPrima','pVac']],['Bancos',['banco']]];
+const CONT_COMP=[['nom','Causación de nómina','NOM'],['ss','Causación de seguridad social','SS'],['prov','Provisiones de prestaciones sociales','PROV'],['pnom','Pago de nómina','PNOM'],['pss','Pago de seguridad social','PSS'],['pprima','Pago de prima de servicios','PPRI']];
+function ctaDe(k,e){const c=S.config,p=((c.contPUC||{})[k])||CONT_DEF[k];let cod=String(p[0]||CONT_DEF[k][0]);const nom=p[1]||CONT_DEF[k][1];
+  if(CONT_DEF[k][2]==='g'&&e){const a=((c.contArea||{})[e.id])||c.contAreaDef||'51';if(/^\d\d$/.test(a))cod=a+cod.slice(2)}return [cod,nom]}
+function contNit(n){return ((S.config.contNit||{})[nrm(n||'')])||''}
+function contFilasMes(mes){const ci=S.cierres||{},tipos=pilaMes(mes).tipos,out=[];
+  empAll().forEach(e=>{if(esContratista(e))return;const parts=tipos.map(t=>{const k=`${mes}_${t}`;if(ci[k]){return ci[k].filas.find(r=>r.e&&r.e.id===e.id)||null}const P=periodo(mes,t);if((e.ingreso&&e.ingreso>P.fin)||(e.retiro&&e.retiro<P.ini)||liqPagaPeriodo(e,P))return null;return liquidar(e,P)}).filter(Boolean);
+    if(!parts.length)return;const V=k=>Math.round(parts.reduce((a,r)=>a+(+r[k]||0),0));
+    out.push({e:S.emps[e.id]||e,basico:V('basico')+V('lrP'),vacP:V('vacP'),incap:V('incap'),extras:V('recNoc')+V('recDF')+V('ext'),com:V('com'),aux:V('auxT'),nsal:V('nsal'),salud:V('salud'),pension:V('pension'),fsp:V('fsp'),ret:V('ret'),pre:V('pre'),emb:V('emb'),ant:V('ant'),otr:V('otr'),neto:V('neto'),guardada:tipos.every(t=>ci[`${mes}_${t}`])})});
+  return {tipos,filas:out}}
+function contComprobantes(mes){const c=S.config,[y,m]=mes.split('-').map(Number),fin=finMes(mes),X=contFilasMes(mes),L=[],nc=(k)=>{const p=(c.contPref||{})[k]||CONT_COMP.find(x=>x[0]===k)[2];return `${p}-${y}${String(m).padStart(2,'0')}`};
+  const add=(comp,fecha,k,e,ter,desc,d,cr)=>{d=Math.round(d||0);cr=Math.round(cr||0);let dd=0,cc=0;if(d>0)dd+=d;else cc-=d;if(cr>0)cc+=cr;else dd-=cr;if(!dd&&!cc)return;const [cta,nom]=ctaDe(k,e);L.push({tipo:comp,comp:nc(comp),fecha,cta,nom,id:ter.id||'',ter:ter.n||'',desc,d:dd,c:cc})};
+  const TE=e=>({id:String(e.doc||'').replace(/\D/g,'')||String(e.doc||''),n:e.nombre||''}),TN=n=>({id:contNit(n),n:n||'(sin entidad)'}),emp={id:String(c.nit||'').replace(/[^\d]/g,'').slice(0,9),n:c.empresa||''};
+  // 1. causación de nómina
+  X.filas.forEach(f=>{const e=f.e,t=TE(e),ds='Nómina '+MESESL[m-1].toLowerCase()+' '+y;
+    add('nom',fin,'sueldos',e,t,ds,f.basico,0);add('nom',fin,'extras',e,t,ds,f.extras,0);add('nom',fin,'com',e,t,ds,f.com,0);add('nom',fin,'incap',e,t,ds,f.incap,0);add('nom',fin,'aux',e,t,ds,f.aux,0);add('nom',fin,'nsal',e,t,ds,f.nsal,0);
+    add('nom',fin,'pVac',e,t,'Vacaciones disfrutadas',f.vacP,0);
+    add('nom',fin,'eps',e,TN(e.eps),'Salud empleado '+(e.nombre||''),0,f.salud);add('nom',fin,'afp',e,TN(e.afp),'Pensión empleado '+(e.nombre||''),0,f.pension+f.fsp);
+    add('nom',fin,'ret',e,t,'Retención en la fuente',0,f.ret);add('nom',fin,'pre',e,t,'Descuento préstamo',0,f.pre);add('nom',fin,'ant',e,t,'Descuento anticipo',0,f.ant);add('nom',fin,'emb',e,t,'Embargo',0,f.emb);add('nom',fin,'otr',e,t,'Otras deducciones',0,f.otr);
+    add('nom',fin,'salPagar',e,t,'Neto a pagar',0,f.neto)});
+  // 2. seguridad social (aportes del empleador = total de la planilla menos lo descontado al trabajador)
+  let PL=[];try{PL=pilaMes(mes).filas}catch(x){}const desc=Object.fromEntries(X.filas.map(f=>[f.e.id,f]));
+  PL.forEach(p=>{const e=S.emps[p.e.id]||p.e,a=p.ap||{},n=desc[e.id]||{salud:0,pension:0,fsp:0},ds='Aportes '+MESESL[m-1].toLowerCase()+' '+y;
+    const sT=Math.round(a.salud||0),pT=Math.round((a.pension||0)+(a.fsp||0));
+    add('ss',fin,'apEps',e,TE(e),ds,sT-n.salud,0);add('ss',fin,'eps',e,TN(e.eps),'Salud empleador '+(e.nombre||''),0,sT-n.salud);
+    add('ss',fin,'apAfp',e,TE(e),ds,pT-n.pension-n.fsp,0);add('ss',fin,'afp',e,TN(e.afp),'Pensión empleador '+(e.nombre||''),0,pT-n.pension-n.fsp);
+    add('ss',fin,'apArl',e,TE(e),ds,a.arl,0);add('ss',fin,'arl',e,TN(c.arlEnt||'ARL'),'ARL '+(e.nombre||''),0,a.arl);
+    add('ss',fin,'apCcf',e,TE(e),ds,a.ccf,0);add('ss',fin,'ccf',e,TN(c.ccf||'Caja de compensación'),'Caja '+(e.nombre||''),0,a.ccf);
+    add('ss',fin,'apIcbf',e,TE(e),ds,a.icbf,0);add('ss',fin,'icbf',e,TN('ICBF'),'ICBF '+(e.nombre||''),0,a.icbf);
+    add('ss',fin,'apSena',e,TE(e),ds,a.sena,0);add('ss',fin,'sena',e,TN('SENA'),'SENA '+(e.nombre||''),0,a.sena)});
+  // 3. provisiones
+  let PR=[];try{PR=provMes(mes).filas}catch(x){}
+  PR.forEach(p=>{const e=S.emps[p.e.id]||p.e,t=TE(e),r=p.pr||{},ds='Provisión '+MESESL[m-1].toLowerCase()+' '+y;
+    [['ces','pCes'],['int','pInt'],['prima','pPrima'],['vac','pVac']].forEach(([g,pv])=>{add('prov',fin,g,e,t,ds,r[g],0);add('prov',fin,pv,e,t,ds,0,r[g])})});
+  // 4. pago de nómina
+  const pg=Object.entries(c.nomPag||{}).filter(([k])=>k.startsWith(mes)).map(([,v])=>v.fecha).sort().pop()||fin;
+  X.filas.forEach(f=>{const e=f.e,t=TE(e);add('pnom',pg,'salPagar',e,t,'Pago nómina',f.neto,0);add('pnom',pg,'banco',e,t,'Pago nómina '+(e.nombre||''),0,f.neto)});
+  // 5. pago de seguridad social (lo que se paga en la planilla)
+  const ENT={};const sum=(k,n,v)=>{if(!v)return;const id=k+'|'+n;ENT[id]=(ENT[id]||0)+Math.round(v)};
+  PL.forEach(p=>{const e=S.emps[p.e.id]||p.e,a=p.ap||{};sum('eps',e.eps,a.salud);sum('afp',e.afp,(a.pension||0)+(a.fsp||0));sum('arl',c.arlEnt||'ARL',a.arl);sum('ccf',c.ccf||'Caja de compensación',a.ccf);sum('icbf','ICBF',a.icbf);sum('sena','SENA',a.sena)});
+  let tss=0;Object.entries(ENT).forEach(([id,v])=>{const [k,n]=id.split('|');add('pss',fin,k,null,TN(n),'Pago planilla seguridad social',v,0);tss+=v});add('pss',fin,'banco',null,emp,'Pago planilla seguridad social',0,tss);
+  // 6. pago de prima (si se registró como pagada con fecha en este mes)
+  Object.entries(S.prest||{}).filter(([k,v])=>k.startsWith('prima_')&&v&&String(v.fecha||'').slice(0,7)===mes).forEach(([k,v])=>{let tot=0;Object.entries(v.por||{}).forEach(([id,val])=>{const e=S.emps[id];if(!e||!val)return;const t=TE(e);add('pprima',v.fecha,'pPrima',e,t,'Pago prima de servicios',val,0);add('pprima',v.fecha,'banco',e,t,'Pago prima '+(e.nombre||''),0,val);tot+=val})});
+  return {L,X}}
+function renderCont(){CTB.mes=CTB.mes||UI.mes;const mes=CTB.mes,[y,m]=mes.split('-').map(Number),c=S.config,{L,X}=contComprobantes(mes);
+  const Ls=CTB.comp==='todos'?L:L.filter(l=>l.tipo===CTB.comp),sinG=X.filas.some(f=>!f.guardada);
+  let h=`<div class="bar"><h2 class="grow">Contabilidad de nómina · ${MESESL[m-1]} ${y}</h2><input class="free" type="month" id="ctMes" value="${mes}" aria-label="Mes">
+   <select id="ctComp" class="free" aria-label="Comprobante"><option value="todos">Todos los comprobantes</option>${CONT_COMP.map(([k,t])=>`<option value="${k}"${CTB.comp===k?' selected':''}>${t}</option>`).join('')}</select>
+   <button class="free primary" id="ctXls">Descargar Excel (tipo Siigo)</button></div>
+  <p class="note">Comprobantes contables del mes con el plan único de cuentas (PUC): causación de la nómina, de la seguridad social y de las provisiones, y el pago de la nómina, de la planilla y de la prima. Cada comprobante cuadra débitos y créditos. Las cuentas se pueden cambiar abajo en «Plan de cuentas».</p>
+  ${sinG?`<div class="alert warn">La nómina de este mes no está guardada del todo: los valores pueden cambiar. Guárdela en Nómina antes de contabilizar.</div>`:''}`;
+  const res=CONT_COMP.map(([k,t])=>{const A=L.filter(l=>l.tipo===k),d=A.reduce((a,l)=>a+l.d,0),cr=A.reduce((a,l)=>a+l.c,0);return {k,t,n:A.length?A[0].comp:'',d,cr,ok:d===cr,lin:A.length}}).filter(r=>r.lin);
+  h+=`<div class="panel scroll" style="margin-bottom:14px"><table><thead><tr><th>Comprobante</th><th>Número</th><th class="n">Líneas</th><th class="n">Débitos</th><th class="n">Créditos</th><th>Estado</th></tr></thead><tbody>${res.map(r=>`<tr><td><a href="#" data-ctc="${r.k}">${r.t}</a></td><td>${r.n}</td><td class="n">${r.lin}</td><td class="n">${money(r.d)}</td><td class="n">${money(r.cr)}</td><td>${r.ok?'<span class="pill good">Cuadra</span>':`<span class="pill bad">Diferencia ${money(r.d-r.cr)}</span>`}</td></tr>`).join('')||'<tr><td colspan="6" class="status">No hay movimientos en este mes</td></tr>'}</tbody></table></div>`;
+  h+=`<div class="panel scroll"><table class="mini"><thead><tr><th>Comprobante</th><th>Fecha</th><th>Código contable</th><th>Cuenta contable</th><th>Identificación</th><th>Tercero</th><th>Descripción</th><th class="n">Débito</th><th class="n">Crédito</th></tr></thead><tbody>${Ls.slice(0,1500).map(l=>`<tr><td>${l.comp}</td><td style="white-space:nowrap">${fCorta(l.fecha)}</td><td>${l.cta}</td><td>${esc(l.nom)}</td><td>${esc(l.id)}</td><td>${esc(l.ter)}</td><td>${esc(l.desc)}</td><td class="n">${l.d?money(l.d):''}</td><td class="n">${l.c?money(l.c):''}</td></tr>`).join('')}
+   <tr class="tot"><td>Total</td><td></td><td></td><td></td><td></td><td></td><td></td><td class="n">${money(Ls.reduce((a,l)=>a+l.d,0))}</td><td class="n">${money(Ls.reduce((a,l)=>a+l.c,0))}</td></tr></tbody></table></div>`;
+  // configuración
+  const ents=[...new Set([...empAll().flatMap(e=>[e.eps,e.afp]),c.arlEnt,c.ccf,'ICBF','SENA'].filter(Boolean).map(x=>String(x).trim()))].sort();
+  h+=`<details class="section" style="margin-top:18px"${CTB.cfg?' open':''} id="ctCfg"><summary><b>Plan de cuentas, área de cada empleado y NIT de las entidades</b></summary>
+   <div class="panel" style="padding:14px;margin-top:8px"><div class="bar" style="flex-wrap:wrap;gap:8px"><label class="f" style="flex-direction:row;align-items:center;gap:6px">Área por defecto<select id="ctAreaDef">${[['51','51 · Administración'],['52','52 · Ventas'],['72','72 · Producción']].map(([v,t])=>`<option value="${v}"${(c.contAreaDef||'51')===v?' selected':''}>${t}</option>`).join('')}</select></label>
+   ${CONT_COMP.map(([k,t,p])=>`<label class="f" style="flex-direction:row;align-items:center;gap:6px">${t}<input data-ctp="${k}" value="${esc((c.contPref||{})[k]||p)}" style="width:70px"></label>`).join('')}</div>
+   ${CONT_GRUPOS.map(([g,ks])=>`<h4 style="margin:14px 0 6px">${g}</h4><table class="mini"><tbody>${ks.map(k=>{const p=((c.contPUC||{})[k])||CONT_DEF[k];return `<tr><td style="width:130px"><input data-ctk="${k}" data-ix="0" value="${esc(p[0])}" style="width:120px"></td><td><input data-ctk="${k}" data-ix="1" value="${esc(p[1])}" style="width:100%;min-width:260px"></td></tr>`}).join('')}</tbody></table>`).join('')}
+   <h4 style="margin:18px 0 6px">Área contable de cada empleado</h4><table class="mini"><tbody>${empList().map(e=>`<tr><td>${esc(e.nombre)}</td><td>${esc(e.cargo||'')}</td><td><select data-cta="${e.id}"><option value="">Por defecto (${c.contAreaDef||'51'})</option>${[['51','51 · Administración'],['52','52 · Ventas'],['72','72 · Producción']].map(([v,t])=>`<option value="${v}"${((c.contArea||{})[e.id])===v?' selected':''}>${t}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table>
+   <h4 style="margin:18px 0 6px">NIT de las entidades (tercero en los pasivos de seguridad social)</h4><table class="mini"><tbody>${ents.map(n=>`<tr><td>${esc(n)}</td><td><input data-ctn="${esc(nrm(n))}" value="${esc(contNit(n))}" placeholder="NIT" style="width:140px"></td></tr>`).join('')}</tbody></table>
+   <div class="bar" style="margin-top:12px"><span class="grow note">Los cambios se guardan solos.</span><button class="free ghost" id="ctReset">Volver a las cuentas predeterminadas</button></div></div></details>`;
+  $('#v-cont').innerHTML=h;
+  $('#ctMes').onchange=e=>{if(e.target.value){CTB.mes=e.target.value;renderCont()}};$('#ctComp').onchange=e=>{CTB.comp=e.target.value;renderCont()};
+  document.querySelectorAll('[data-ctc]').forEach(a=>a.onclick=ev=>{ev.preventDefault();CTB.comp=a.dataset.ctc;renderCont()});
+  $('#ctXls').onclick=()=>excelCont(mes);
+  const g=()=>{saveLocal();CTB.cfg=true;renderCont()};
+  $('#ctCfg').ontoggle=e=>{CTB.cfg=e.target.open};
+  if(PERM.write){
+  $('#ctAreaDef').onchange=e=>{c.contAreaDef=e.target.value;g()};
+  document.querySelectorAll('[data-ctp]').forEach(i=>i.onchange=()=>{c.contPref=c.contPref||{};c.contPref[i.dataset.ctp]=i.value.trim().toUpperCase()||CONT_COMP.find(x=>x[0]===i.dataset.ctp)[2];g()});
+  document.querySelectorAll('[data-ctk]').forEach(i=>i.onchange=()=>{const k=i.dataset.ctk;c.contPUC=c.contPUC||{};const p=[...(c.contPUC[k]||CONT_DEF[k])];p[+i.dataset.ix]=i.value.trim();if(!p[0])p[0]=CONT_DEF[k][0];c.contPUC[k]=p;g()});
+  document.querySelectorAll('[data-cta]').forEach(i=>i.onchange=()=>{c.contArea=c.contArea||{};if(i.value)c.contArea[i.dataset.cta]=i.value;else delete c.contArea[i.dataset.cta];g()});
+  document.querySelectorAll('[data-ctn]').forEach(i=>i.onchange=()=>{c.contNit=c.contNit||{};const v=i.value.trim();if(v)c.contNit[i.dataset.ctn]=v;else delete c.contNit[i.dataset.ctn];g()});
+  $('#ctReset').onclick=()=>{delete c.contPUC;delete c.contPref;g();toast('Cuentas predeterminadas restablecidas')}}
+  lockUI()}
+async function excelCont(mes){if(typeof ExcelJS==='undefined'){toast('No se pudo cargar el generador de Excel. Revise la conexión.');return}
+  const c=S.config,[y,m]=mes.split('-').map(Number),{L}=contComprobantes(mes),wb=new ExcelJS.Workbook(),NAVY='FF'+DC(),MON='#,##0',bd={style:'thin',color:{argb:'FFC9CED8'}},BOX={top:bd,left:bd,bottom:bd,right:bd};
+  const cab=(ws,tit,n)=>{ws.mergeCells(1,1,1,n);ws.getCell(1,1).value=tit;ws.getCell(1,1).font={bold:true,size:13,color:{argb:NAVY}};ws.mergeCells(2,1,2,n);ws.getCell(2,1).value=(c.empresa||'').toUpperCase();ws.getCell(2,1).font={bold:true};ws.mergeCells(3,1,3,n);ws.getCell(3,1).value=String(c.nit||'');ws.mergeCells(4,1,4,n);ws.getCell(4,1).value=`De ${MESESL[m-1]} 01 ${y} a ${MESESL[m-1]} ${finMes(mes).slice(8)} ${y}`};
+  const hdr=(ws,r,cols)=>{const row=ws.getRow(r);cols.forEach((t,i)=>{const cl=row.getCell(i+1);cl.value=t;cl.font={bold:true,color:{argb:'FFFFFFFF'},size:9};cl.fill={type:'pattern',pattern:'solid',fgColor:{argb:NAVY}};cl.alignment={wrapText:true,vertical:'middle'};cl.border=BOX});row.height=28};
+  // hoja 1: movimiento contable (para importar)
+  const w1=wb.addWorksheet('Movimiento contable',{views:[{state:'frozen',ySplit:6}]});cab(w1,'Movimiento contable de nómina',11);
+  const C1=['Tipo de comprobante','Número','Fecha elaboración','Código contable','Cuenta contable','Identificación','Sucursal','Nombre tercero','Descripción','Débito','Crédito'];hdr(w1,6,C1);
+  L.forEach((l,i)=>{const r=w1.getRow(7+i);[CONT_COMP.find(x=>x[0]===l.tipo)[1],l.comp,D(l.fecha),l.cta,l.nom,l.id,'0',l.ter,l.desc,l.d,l.c].forEach((v,j)=>{const cl=r.getCell(j+1);cl.value=v;cl.border=BOX;if(j===2)cl.numFmt='dd/mm/yyyy';if(j>=9)cl.numFmt=MON})});
+  const tr=7+L.length;w1.getCell(tr,9).value='TOTAL';w1.getCell(tr,9).font={bold:true};w1.getCell(tr,10).value={formula:`SUM(J7:J${tr-1})`};w1.getCell(tr,11).value={formula:`SUM(K7:K${tr-1})`};[10,11].forEach(j=>{w1.getCell(tr,j).numFmt=MON;w1.getCell(tr,j).font={bold:true}});
+  [22,14,13,13,34,14,8,32,34,14,14].forEach((wd,i)=>w1.getColumn(i+1).width=wd);
+  // hoja 2: auxiliar por tercero y cuenta (como el de Siigo)
+  const w2=wb.addWorksheet('Auxiliar por tercero',{views:[{state:'frozen',ySplit:6}]});cab(w2,'Movimiento auxiliar de tercero por cuenta contable',10);
+  hdr(w2,6,['Identificación','Sucursal','Nombre tercero','Código contable','Cuenta contable','Comprobante','Fecha elaboración','Débito','Crédito','Saldo movimiento']);
+  let r=7;const porT={};L.forEach(l=>{const k=(l.id||'')+'|'+l.ter;(porT[k]=porT[k]||[]).push(l)});
+  Object.keys(porT).sort((a,b)=>a.split('|')[1].localeCompare(b.split('|')[1])).forEach(k=>{const A=porT[k],[id,ter]=k.split('|'),d=A.reduce((a,l)=>a+l.d,0),cr=A.reduce((a,l)=>a+l.c,0);
+    const h=w2.getRow(r++);h.getCell(1).value=`Nombre del tercero: ${id} ${ter}`;h.getCell(8).value=d;h.getCell(9).value=cr;h.getCell(10).value=d-cr;h.font={bold:true};[8,9,10].forEach(j=>h.getCell(j).numFmt=MON);
+    const porC={};A.forEach(l=>{(porC[l.cta]=porC[l.cta]||[]).push(l)});
+    Object.keys(porC).sort().forEach(cta=>{const B=porC[cta],dd=B.reduce((a,l)=>a+l.d,0),cc=B.reduce((a,l)=>a+l.c,0),hc=w2.getRow(r++);hc.getCell(1).value=`Cuenta contable: ${cta} ${B[0].nom}`;hc.getCell(8).value=dd;hc.getCell(9).value=cc;hc.getCell(10).value=dd-cc;hc.font={bold:true,italic:true};[8,9,10].forEach(j=>hc.getCell(j).numFmt=MON);
+      let sal=0;B.forEach(l=>{sal+=l.d-l.c;const x=w2.getRow(r++);[id,'0',ter,cta,l.nom,l.comp,D(l.fecha),l.d,l.c,sal].forEach((v,j)=>{const cl=x.getCell(j+1);cl.value=v;if(j===6)cl.numFmt='dd/mm/yyyy';if(j>=7)cl.numFmt=MON})})})});
+  [14,8,32,13,32,14,13,14,14,15].forEach((wd,i)=>w2.getColumn(i+1).width=wd);
+  // hoja 3: resumen por cuenta
+  const w3=wb.addWorksheet('Resumen por cuenta');cab(w3,'Resumen por comprobante y cuenta',6);hdr(w3,6,['Comprobante','Código contable','Cuenta contable','Débito','Crédito','Neto']);
+  const RC={};L.forEach(l=>{const k=l.comp+'|'+l.cta;const o=RC[k]||(RC[k]={comp:l.comp,cta:l.cta,nom:l.nom,d:0,c:0});o.d+=l.d;o.c+=l.c});r=7;
+  Object.values(RC).sort((a,b)=>a.comp.localeCompare(b.comp)||a.cta.localeCompare(b.cta)).forEach(o=>{const x=w3.getRow(r++);[o.comp,o.cta,o.nom,o.d,o.c,o.d-o.c].forEach((v,j)=>{const cl=x.getCell(j+1);cl.value=v;cl.border=BOX;if(j>=3)cl.numFmt=MON})});
+  [14,14,40,15,15,15].forEach((wd,i)=>w3.getColumn(i+1).width=wd);
+  const buf=await wb.xlsx.writeBuffer();await guardarArchivo(`Contabilidad nomina ${MESESL[m-1]} ${y} - ${(c.empresa||'').replace(/[\\/:*?"<>|]/g,'')}.xlsx`,new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))}
 
 /* ===================== provisiones y aportes del empleador (mensual) ===================== */
 const PV={mes:null};

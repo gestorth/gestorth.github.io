@@ -2983,24 +2983,24 @@ async function mailFetch(op,body){const u=(S.config.mailUrl||'').trim()||NUBE.ur
 const b64De=async u8=>{const bl=new Blob([u8]);return await new Promise((ok,ko)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.onerror=ko;fr.readAsDataURL(bl)})};
 const correoOk=t=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(t||'').trim());
 function mailEnvios(P){S.config.desEnv=S.config.desEnv||{};return S.config.desEnv[P.key]||(S.config.desEnv[P.key]={})}
-function panelMail(lista,P){const ya=mailEnvios(P),emp=S.config.empresa||'la empresa';
+function panelMail(lista,P,O={}){const HOST=O.host||'#detalle';const ya=mailEnvios(P),emp=S.config.empresa||'la empresa';
   const L=lista.map(r=>{const e=S.emps[r.e.id]||r.e;return {r,id:r.e.id,nombre:r.e.nombre,to:String(e.correo||'').trim()}});
-  $('#detalle').innerHTML=`<div class="panel detail" id="mlPanel"><div class="bar"><h3 class="grow">Enviar desprendibles por correo · ${tituloP(P)}</h3><button class="ghost free" id="mlX">Cerrar</button></div>
+  $(HOST).innerHTML=`<div class="panel detail" id="mlPanel"><div class="bar"><h3 class="grow">${O.titulo||'Enviar desprendibles por correo · '+tituloP(P)}</h3><button class="ghost free" id="mlX">Cerrar</button></div>
   ${NUBE.url?'':'<div class="alert">Para enviar correos la app debe estar conectada a la nube (Parámetros › Nube).</div>'}
-  <p class="note">Cada empleado recibe un correo con su desprendible en PDF (Gmail permite unos 100 correos al día). Puede corregir el correo aquí: queda guardado en la ficha del empleado.</p>
+  <p class="note">Cada empleado recibe un correo con ${O.que||'su desprendible'} en PDF (Gmail permite unos 100 correos al día). Puede corregir el correo aquí: queda guardado en la ficha del empleado.</p>
   <div class="alert info" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="grow">Se envía desde: <b id="mlDe">${S.config.mailUrl?'la cuenta de correo configurada':'la cuenta de Google dueña de la nube de la app'}</b></span><button class="ghost free" id="mlCfg">Cambiar la cuenta que envía</button></div>
   <div id="mlCfgBox" hidden class="panel" style="margin:8px 0;padding:12px"><p class="note" style="margin-top:0">Para enviar desde otra cuenta de Gmail (por ejemplo la de Talento Humano de la empresa): entre a <b>script.google.com</b> con esa cuenta, cree un proyecto nuevo, pegue este código, ejecute <b>autorizar</b>, y en <b>Implementar → Nueva implementación → App web</b> (Ejecutar como: yo · Quién tiene acceso: cualquier persona) copie la URL y péguela aquí. Déjela vacía para volver a la cuenta de la nube.</p>
    <div class="bar" style="gap:8px"><button class="ghost free" id="mlGs">Copiar el código</button><button class="ghost free" id="mlGsD">Descargar el código</button></div>
    <label class="f" style="margin-top:8px">URL de la cuenta que envía<input id="mlUrl" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(S.config.mailUrl||'')}"></label>
    <div class="bar" style="margin-top:8px"><span class="grow note" id="mlCfgNota"></span><button class="primary" id="mlUrlOk">Guardar y probar</button></div></div>
-  <label class="f">Asunto<input id="mlAs" value="${esc('Desprendible de nómina · '+tituloP(P)+' · '+emp)}"></label>
-  <label class="f" style="margin-top:8px">Mensaje<textarea id="mlMsg" rows="4">${esc('Cordial saludo, {nombre}:\n\nAdjuntamos su desprendible de nómina de '+tituloP(P).toLowerCase()+'. Si tiene alguna inquietud sobre los valores, por favor comuníquese con el área de Talento Humano.\n\nAtentamente,\n'+emp)}</textarea></label>
+  <label class="f">Asunto<input id="mlAs" value="${esc(O.asunto||('Desprendible de nómina · '+tituloP(P)+' · '+emp))}"></label>
+  <label class="f" style="margin-top:8px">Mensaje<textarea id="mlMsg" rows="4">${esc('Cordial saludo, {nombre}:\n\nAdjuntamos '+(O.msgQue||('su desprendible de nómina de '+tituloP(P).toLowerCase()))+'. Si tiene alguna inquietud sobre los valores, por favor comuníquese con el área de Talento Humano.\n\nAtentamente,\n'+emp)}</textarea></label>
   <label class="f" style="margin-top:8px">Responder a (opcional)<input id="mlResp" placeholder="correo@empresa.com" value="${esc(S.config.mailResp||'')}"></label>
   <div class="panel scroll" style="margin-top:10px"><table><thead><tr><th><input type="checkbox" id="mlAll" checked></th><th>Empleado</th><th>Correo</th><th>Estado</th></tr></thead><tbody>
   ${L.map((x,i)=>{const s=ya[x.id];return `<tr><td><input type="checkbox" data-mli="${i}" ${correoOk(x.to)?'checked':''}></td><td>${esc(x.nombre)}</td><td><input data-mlc="${i}" value="${esc(x.to)}" placeholder="sin correo" style="min-width:230px"></td><td id="mlE${i}">${s?`<span class="pill ok" title="${esc(s.to)}">Enviado ${fCorta(s.f.slice(0,10))}</span>`:(correoOk(x.to)?'':'<span class="pill warn">Falta el correo</span>')}</td></tr>`}).join('')}
   </tbody></table></div>
   <div class="bar" style="margin-top:12px"><span class="grow note" id="mlNota"></span><button class="primary" id="mlOk">Enviar a los seleccionados</button></div></div>`;
-  $('#mlPanel').scrollIntoView({behavior:'smooth',block:'start'});$('#mlX').onclick=()=>{$('#detalle').innerHTML=''};
+  $('#mlPanel').scrollIntoView({behavior:'smooth',block:'start'});$('#mlX').onclick=()=>{$(HOST).innerHTML=''};
   const mlQuien=async()=>{try{const q=await mailFetch('mailq',{tok:await nubeTok()});const x=$('#mlDe');if(x&&q&&q.mail)x.textContent=q.de||'la cuenta de Google dueña de la nube de la app';return q}catch(e){return null}};if(NUBE.url||S.config.mailUrl)mlQuien();
   $('#mlCfg').onclick=()=>{const b=$('#mlCfgBox');b.hidden=!b.hidden};
   $('#mlGs').onclick=()=>navigator.clipboard.writeText(CORREO_GS).then(()=>toast('Código copiado: péguelo en Apps Script'),()=>toast('No se pudo copiar: use «Descargar el código»'));
@@ -3016,19 +3016,49 @@ function panelMail(lista,P){const ya=mailEnvios(P),emp=S.config.empresa||'la emp
     let cambio=false;sel.forEach(i=>{const v=document.querySelector(`[data-mlc="${i}"]`).value.trim();L[i].to=v;const e=S.emps[L[i].id];if(e&&e.correo!==v){e.correo=v;cambio=true}});
     const resp=$('#mlResp').value.trim();if(resp&&!correoOk(resp))return toast('El correo de «Responder a» no es válido');S.config.mailResp=resp;if(cambio)saveLocal();
     bt.disabled=true;let PL;try{PL=await cargarPdfLib()}catch(e){bt.disabled=false;return toast('No se pudo cargar el generador de PDF. Revise la conexión a internet.')}
-    try{const q=await mailFetch('mailq',{tok:await nubeTok()});if(!q||!q.mail){bt.disabled=false;$('#detalle').insertAdjacentHTML('afterbegin',`<div class="alert">La nube de la app todavía no tiene la función de correo. Hay que actualizar una sola vez el código en Google Apps Script (Parámetros › Nube › «Copiar el código»), ejecutar «autorizar» y crear una nueva versión de la implementación.</div>`);return}
+    try{const q=await mailFetch('mailq',{tok:await nubeTok()});if(!q||!q.mail){bt.disabled=false;$(HOST).insertAdjacentHTML('afterbegin',`<div class="alert">La nube de la app todavía no tiene la función de correo. Hay que actualizar una sola vez el código en Google Apps Script (Parámetros › Nube › «Copiar el código»), ejecutar «autorizar» y crear una nueva versión de la implementación.</div>`);return}
       if(q.cuota!==undefined&&q.cuota<sel.length){bt.disabled=false;return toast(`Gmail solo permite ${q.cuota} correos más por hoy`)}}catch(e){bt.disabled=false;return toast('No hay conexión con la nube')}
     const lg=logoDoc()||'',m=lg.match(/^data:image\/(png|jpe?g);base64,(.*)$/),lb=m?fromB64(m[2]):null,lt=m?(m[1]==='png'?'png':'jpg'):null;
     const asunto=$('#mlAs').value.trim()||'Desprendible de nómina',msg=$('#mlMsg').value,ya=mailEnvios(P);let ok=0,mal=0;
     for(let k=0;k<sel.length;k+=4){const lote=sel.slice(k,k+4),items=[];
-      for(const i of lote){const x=L[i];$('#mlE'+i).innerHTML='<span class="status">Enviando…</span>';const pdf=await b64De(await pdfDesp(x.r,P,PL,lb,lt));
+      for(const i of lote){const x=L[i];$('#mlE'+i).innerHTML='<span class="status">Enviando…</span>';const pdf=await b64De(await (O.pdf?O.pdf(x.r,PL,lb,lt):pdfDesp(x.r,P,PL,lb,lt)));
         const t=msg.replace(/\{nombre\}/g,x.nombre.split(' ').slice(0,1).map(w=>w[0]+w.slice(1).toLowerCase()).join(' '));
-        items.push({id:x.id,to:x.to,asunto,html:'<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5">'+esc(t).replace(/\n/g,'<br>')+'</div>',pdf,nombre:`DESPRENDIBLE_${nomArch(x.nombre)}_${P.key.toUpperCase()}.pdf`})}
+        items.push({id:x.id,to:x.to,asunto,html:'<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5">'+esc(t).replace(/\n/g,'<br>')+'</div>',pdf,nombre:`${O.pref||'DESPRENDIBLE'}_${nomArch(x.nombre)}_${P.key.toUpperCase()}.pdf`})}
       nota.textContent=`Enviando ${Math.min(k+4,sel.length)} de ${sel.length}…`;
       let res;try{res=await mailFetch('mail',{tok:await nubeTok(),de:S.config.empresa||'Talento Humano',resp,l:items})}catch(e){res=null}
       lote.forEach(i=>{const x=L[i],rr=res&&res.r&&res.r.find(z=>z.id===x.id);if(rr&&rr.ok){ok++;ya[x.id]={f:new Date().toISOString(),to:x.to};$('#mlE'+i).innerHTML='<span class="pill ok">Enviado</span>'}else{mal++;$('#mlE'+i).innerHTML=`<span class="pill warn" title="${esc((rr&&rr.error)||'sin respuesta')}">No se envió</span>`}})}
-    bitacora(`Envió por correo ${ok} desprendible${ok===1?'':'s'} de ${P.key}${mal?` (${mal} con error)`:''}`);saveLocal();bt.disabled=false;
+    bitacora(`Envió por correo ${ok} ${O.pref?'comprobante':'desprendible'}${ok===1?'':'s'} de ${P.key}${mal?` (${mal} con error)`:''}`);saveLocal();bt.disabled=false;
     nota.textContent=mal?`Enviados ${ok}; ${mal} no se pudieron enviar (pase el mouse sobre «No se envió» para ver el motivo).`:`Listo: ${ok} desprendible${ok===1?'':'s'} enviado${ok===1?'':'s'}.`;toast(nota.textContent)}}
+
+/* ---------- comprobante de pago de prima de servicios (media carta) ---------- */
+async function pdfPrima(r,P,PL,logoBytes,logoTipo,docIn){
+  const {PDFDocument,StandardFonts,rgb}=PL,c=S.config,doc=docIn||await PDFDocument.create(),e=S.emps[r.e.id]||r.e;
+  const serif=SERIF_F.test(fuenteDe('desp')),F=await doc.embedFont(serif?StandardFonts.TimesRoman:StandardFonts.Helvetica),FB=await doc.embedFont(serif?StandardFonts.TimesRomanBold:StandardFonts.HelveticaBold);
+  if(!docIn){doc.setTitle(`Comprobante de pago de prima · ${e.nombre}`);doc.setAuthor(c.empresa||'')}
+  const W=612,H=396,M=30,TW=W-2*M,pg=doc.addPage([W,H]);
+  const hex=h=>{const n=parseInt(h,16);return rgb((n>>16&255)/255,(n>>8&255)/255,(n&255)/255)},K=hex(DC()),GR=rgb(.33,.36,.42),LN=rgb(.75,.77,.81),NEG=rgb(.07,.07,.07),BL=rgb(1,1,1);
+  const ok=(t,f)=>{t=String(t??'');let o='';for(const ch of t){try{f.encodeText(ch);o+=ch}catch(x){o+=ch==='—'?'-':'?'}}return o};
+  const txt=(t,x,y,o={})=>{const f=o.b?FB:F,s=o.s||8.5;t=ok(t,f);const w=f.widthOfTextAtSize(t,s),xx=o.al==='r'?x-w:o.al==='c'?x-w/2:x;pg.drawText(t,{x:xx,y,size:s,font:f,color:o.col||NEG})};
+  let y=H-M;
+  if(logoBytes){try{const im=logoTipo==='png'?await doc.embedPng(logoBytes):await doc.embedJpg(logoBytes);const h=34,w=Math.min(170,im.width*h/im.height);pg.drawImage(im,{x:M,y:y-h,width:w,height:h})}catch(x){}}
+  txt((c.empresa||'').toUpperCase(),W-M,y-10,{b:true,s:11,al:'r'});txt('NIT '+(c.nit||''),W-M,y-23,{al:'r',col:GR});
+  y-=46;pg.drawRectangle({x:M,y:y-4,width:TW,height:20,color:K});txt('COMPROBANTE DE PAGO DE PRIMA DE SERVICIOS',M+8,y+2,{b:true,s:10,col:BL});txt((P.tit||'').replace(/^Prima de servicios /,'').toUpperCase(),W-M-8,y+2,{b:true,s:9,col:BL,al:'r'});
+  y-=24;const fila=(a,b,x,yy)=>{txt(a,x,yy,{col:GR,s:7.5});txt(b,x,yy-11,{b:true})};
+  fila('Empleado',(e.nombre||'').toUpperCase(),M,y);fila((typeof docC==='function'?docC(e):'C.C.')+' No.',typeof cedula==='function'?cedula(e.doc||''):(e.doc||''),M+300,y);fila('Cargo',e.cargo||'',M+420,y);
+  y-=28;fila('Periodo liquidado',`${fCorta(r.ini)} a ${fCorta(r.fin)}`,M,y);fila('Días',String(r.dias)+(r.lnr?` (−${r.lnr} lic. no rem.)`:''),M+300,y);fila('Fecha de pago',fCorta(PS.fPago||todayCO()),M+420,y);
+  y-=30;pg.drawLine({start:{x:M,y:y+8},end:{x:W-M,y:y+8},thickness:.6,color:LN});
+  const L=[['Salario base',r.sal],['Promedio de recargos, horas extra y comisiones',r.varp],['Auxilio de transporte',r.aux],['Base de liquidación (mensual)',r.base]];
+  L.forEach(([a,v])=>{txt(a,M,y);txt(money(v||0),W-M,y,{al:'r'});y-=13});
+  y-=2;txt('Fórmula: base × días ÷ 360 (art. 306 CST)',M,y,{col:GR,s:7.5});y-=22;
+  pg.drawRectangle({x:M,y:y-6,width:TW,height:22,color:rgb(.95,.96,.97)});txt('PRIMA DE SERVICIOS A PAGAR',M+8,y+1,{b:true,s:10});txt(money(r.valor),W-M-8,y+1,{b:true,s:11,al:'r'});
+  y-=22;txt('Son: '+(typeof numLetras==='function'?numLetras(r.valor):''),M,y,{s:7.5,col:GR});
+  txt('La prima de servicios no es factor salarial ni base de aportes a seguridad social (art. 307 CST).',M,y-12,{s:7,col:GR});
+  const fy=M+14;pg.drawLine({start:{x:W-M-200,y:fy+12},end:{x:W-M,y:fy+12},thickness:.6,color:NEG});txt('Recibí conforme · firma del trabajador',W-M-100,fy,{al:'c',s:7.5,col:GR});
+  return docIn?null:doc.save()}
+async function pdfPrimaTodos(lista,P){if(!lista.length)return toast('No hay empleados con prima en este periodo');let PL;try{PL=await cargarPdfLib()}catch(x){return toast('No se pudo cargar el generador de PDF. Revise la conexión.')}
+  const lg=logoDoc()||'',m=lg.match(/^data:image\/(png|jpe?g);base64,(.*)$/),lb=m?fromB64(m[2]):null,lt=m?(m[1]==='png'?'png':'jpg'):null;
+  const doc=await PL.PDFDocument.create();doc.setTitle(P.tit||'Prima');for(const r of lista)await pdfPrima(r,P,PL,lb,lt,doc);
+  await guardarArchivo(`COMPROBANTES_${(P.key||'prima').toUpperCase()}.pdf`,new Blob([await doc.save()],{type:'application/pdf'}))}
 function renderDetalle(r,P){
   const H=r.horas,c=S.config,cu=cuenta(r.e.id);let rows='';
   for(let f=P.ini;f<=P.fin;f=addDays(f,1)){
@@ -5261,7 +5291,7 @@ function renderPrest(){
     <select id="psT" class="free" aria-label="Prestación"><option value="prima"${PS.tipo==='prima'?' selected':''}>Prima de servicios</option><option value="ces"${PS.tipo==='ces'?' selected':''}>Cesantías e intereses</option><option value="vac"${PS.tipo==='vac'?' selected':''}>Vacaciones</option></select>
     ${PS.tipo!=='vac'?`<input id="psA" class="free" type="number" min="2020" max="2100" value="${PS.anio}" aria-label="Año" style="width:90px">`:''}
     ${PS.tipo==='prima'?`<select id="psS" class="free" aria-label="Semestre"><option value="1"${PS.sem===1?' selected':''}>1.er semestre</option><option value="2"${PS.sem===2?' selected':''}>2.º semestre</option></select>`:''}
-    <label class="f" style="flex-direction:row;align-items:center;gap:6px">Corte<input id="psC" class="free" type="date" value="${PS.corte||P.fin}"></label>${sedeSelect('psSede')}<button class="free" id="psX">Descargar Excel</button></div>`;
+    <label class="f" style="flex-direction:row;align-items:center;gap:6px">Corte<input id="psC" class="free" type="date" value="${PS.corte||P.fin}"></label>${sedeSelect('psSede')}<button class="free" id="psX">Descargar Excel</button>${PS.tipo==='prima'?`<button class="free" id="psComp">Comprobantes de pago (PDF)</button>${PERM.write?'<button class="free" id="psMail">Enviar comprobantes por correo</button>':''}`:''}</div>`;
   const emps=empAll().filter(e=>!esContratista(e)&&(!UI.sede||e.sede===UI.sede));
   if(PS.tipo==='vac'){
     rows=emps.filter(e=>e.activo!==false).map(e=>calcVac(e,P.fin)).filter(Boolean);
@@ -5284,7 +5314,7 @@ function renderPrest(){
     ${PS.tipo==='ces'?(()=>{const G={};rows.forEach(r=>{const f=r.e.fces||'Sin fondo asignado';(G[f]=G[f]||{n:0,v:0}).n++;G[f].v+=r.ces});const sin=rows.filter(r=>!r.e.fces).length;return `<p class="note">${sin?`<b>${sin} empleado${sin>1?'s':''} sin fondo de cesantías.</b> Elíjalo en la columna «Fondo de cesantías». `:''}Consignación por fondo (plazo: 14 de febrero): ${Object.entries(G).map(([f,x])=>`${esc(f)} ${money(x.v)} (${x.n})`).join(' · ')}. Los intereses se pagan directamente al trabajador antes del 31 de enero.</p>`})():''}
     <p class="note">Los empleados retirados ya liquidados aparecen para que la cifra cuadre con la provisión; sus pagos se hicieron en la liquidación final.</p>`;
   }
-  $('#v-prest').innerHTML=h;PS.rows=rows;PS.P=P;if(UI.tab==='prov'){$('#psT').hidden=true;const t2=$('#v-prest h2');if(t2)t2.textContent=PS.tipo==='prima'?'Pago de prima de servicios':'Pago de cesantías e intereses'}
+  $('#v-prest').innerHTML=h+'<div id="psDet" style="margin-top:12px"></div>';PS.rows=rows;PS.P=P;if(UI.tab==='prov'){$('#psT').hidden=true;const t2=$('#v-prest h2');if(t2)t2.textContent=PS.tipo==='prima'?'Pago de prima de servicios':'Pago de cesantías e intereses'}
   $('#psT').onchange=e=>{PS.tipo=e.target.value;PS.corte='';renderPrest()};
   const a=$('#psA');if(a)a.onchange=e=>{PS.anio=+e.target.value||PS.anio;PS.corte='';renderPrest()};
   const sm=$('#psS');if(sm)sm.onchange=e=>{PS.sem=+e.target.value;PS.corte='';renderPrest()};
@@ -5296,7 +5326,9 @@ function renderPrest(){
     PS.ask=null;S.prest=S.prest||{};S.prest[P.key]={fecha:todayCO(),corte:P.fin,total:rows.reduce((x,r)=>x+r.valor,0),por:Object.fromEntries(rows.map(r=>[r.e.id,r.valor]))};saveLocal();renderPrest();toast('Pago registrado')};
   const un=$('#psUn');if(un)un.onclick=()=>{delete S.prest[P.key];saveLocal();renderPrest()};
   const upd=$('#psUpd');if(upd)upd.onclick=()=>{const g=S.prest[P.key];g.total=rows.reduce((x,r)=>x+r.valor,0);g.por=Object.fromEntries(rows.map(r=>[r.e.id,r.valor]));g.corte=P.fin;g.act=todayCO();saveLocal();try{bitacora(`Actualizó el pago registrado de ${P.tit} (corte ${fCorta(P.fin)})`)}catch(x){}renderPrest();toast('Pago registrado actualizado')};
-  $('#psX').onclick=excelPrest;lockUI();
+  $('#psX').onclick=excelPrest;
+  {const pc=$('#psComp');if(pc)pc.onclick=()=>pdfPrimaTodos(PS.rows,PS.P);const pm=$('#psMail');if(pm)pm.onclick=()=>{const P=PS.P;panelMail(PS.rows,P,{host:'#psDet',titulo:'Enviar comprobantes de prima por correo · '+P.tit,que:'su comprobante de pago de prima',asunto:`Comprobante de pago · ${P.tit} · ${S.config.empresa||''}`,msgQue:'su comprobante de pago de la '+P.tit.charAt(0).toLowerCase()+P.tit.slice(1),pref:'COMPROBANTE_PRIMA',pdf:(r,PL,lb,lt)=>pdfPrima(r,P,PL,lb,lt)})}}
+  lockUI();
 }
 async function excelPrest(){
   if(typeof ExcelJS==='undefined'){toast('No se pudo cargar el generador de Excel. Revise la conexión.');return}

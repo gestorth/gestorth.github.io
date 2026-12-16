@@ -751,11 +751,13 @@ const lumin=h=>{const a=hx(h);if(!a)return 0;const f=v=>{v/=255;return v<=.03928
 const tinta=h=>lumin(h)>.42?'#14171f':'#ffffff';
 const TEMAS=[['Azul SER','#1f4fd1','#1f4fd1'],['Morado','#1d3f99','#5a00cf'],['Verde farmacia','#0f8a5f','#0b6b4a'],['Rojo corporativo','#c62828','#9e1f1f'],['Naranja','#e8710a','#c25a00'],['Azul petróleo','#0e6e8c','#0b4f66'],['Grafito','#2f3a4a','#1f2733'],['Vino','#8e1b4f','#6d143c']];
 function colorApp(c){c=c||S.config;return c.colorApp||(MODO==='cliente'?c.colorDoc:'')||'#1f4fd1'}
+const esProdJS=c=>/^9018579[67]8/.test(String((c||{}).nit||'').replace(/\D/g,''))||/productores\s*js/i.test((c||{}).empresa||'');
 function aplicarTema(){const c=S.config||{},a=(MODO==='general'&&!c.colorApp)?'#0284c7':colorApp(c),nav=c.colorNav||(MODO==='general'&&!c.colorApp?'#0ea5e9':a),ni=tinta(nav),claro=ni==='#14171f',st=document.getElementById('temaEmp')||document.head.appendChild(Object.assign(document.createElement('style'),{id:'temaEmp'}));
   const aD=lumin(a)<.18?mezcla(a,'#ffffff',.38):a,navD=mezcla(nav,'#000000',.35);
   const nv=(n,ink)=>`--nav-bg:${n};--nav-ink:${ink};--nav-hov:${ink==='#ffffff'?'rgba(255,255,255,.14)':'rgba(0,0,0,.07)'};--nav-sel:${ink==='#ffffff'?'rgba(255,255,255,.24)':'rgba(0,0,0,.1)'};--nav-fill:${ink==='#ffffff'?'rgba(255,255,255,.3)':'rgba(0,0,0,.12)'};`;
   const L=`--accent:${a};--accent-ink:${tinta(a)};--accent-soft:${mezcla(a,'#ffffff',.87)};${nv(nav,ni)}`,D=`--accent:${aD};--accent-ink:${tinta(aD)};--accent-soft:${mezcla(a,'#171a22',.72)};${nv(navD,tinta(navD))}`;
   document.documentElement.style.removeProperty('--accent');st.textContent=`html:root{${L}}@media (prefers-color-scheme: dark){html:root:not([data-theme="light"]){${D}}}html:root[data-theme="dark"]{${D}}`;
+  if(esProdJS(c))st.textContent+='@media(min-width:1000px){html nav.tabs[role=tablist]{background:linear-gradient(90deg,#1E7A34 0 16.66%,#7CB518 0 33.33%,#FFC61A 0 50%,#F57C00 0 66.66%,#C81D25 0 83.33%,#6A2C91 0) top/100% 6px no-repeat,var(--nav-bg)}}'; // franja con los colores del logo
   const t=c.tema||'auto';if(t==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',t);
   const m=document.querySelector('meta[name=theme-color]');if(m)m.content=nav;void claro}
 function panelColores(){const c=S.config,a=colorApp(c),nav=c.colorNav||a,doc=c.colorDoc||'#1d3f99';
@@ -1960,7 +1962,7 @@ function bindIncap(){
     if(!o.dias&&o.desde&&o.hasta)o.dias=Math.round((Date.parse(o.hasta)-Date.parse(o.desde))/864e5)+1;
     const id=UI.incEd==='nuevo'?'inc-'+Date.now().toString(36):UI.incEd;S.incap[id]={...(S.incap[id]||{}),...o,id,nombre:(S.emps[o.empId]||{}).nombre||''};bitacora(`Guardó la incapacidad de ${S.incap[id].nombre}`);UI.incEd=null;sv()};
   const xb=$('#incXls');if(xb)xb.onclick=()=>{if(typeof XLSX==='undefined')return toast('No se pudo cargar el generador de Excel');const rows=Object.values(S.incap).map(x=>({Empleado:(S.emps[x.empId]||{}).nombre||x.nombre,Origen:x.tipo==='arl'?'ARL':x.tipo==='lma'?'Licencia maternidad/paternidad':'EPS',Entidad:x.tipo==='arl'?S.config.arlEnt:(S.emps[x.empId]||{}).eps,Periodo:x.per||'',Desde:x.desde||'',Hasta:x.hasta||'','Días':x.dias||'','A cobrar':+x.cobrar||0,Radicado:x.radicado||'','Fecha radicación':x.fechaRad||'',Estado:INC_EST[x.estado||'pendiente'],'Pagado por la entidad':+x.valPagado||0,'Fecha pago':x.fechaPago||'',Observaciones:x.obs||''}));
-    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'Incapacidades');XLSX.writeFile(wb,`Incapacidades_${todayCO()}.xlsx`)};
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'Incapacidades');XLSX.writeFile(wb,`Incapacidades ${todayCO()}.xlsx`)};
 }
 /* ===================== 13. SEGURIDAD Y SALUD EN EL TRABAJO (SG-SST) ===================== */
 /* Decreto 1072 de 2015 (libro 2, parte 2, título 4, cap. 6), Resolución 0312 de 2019 (estándares mínimos), GTC 45 (matriz de peligros),
@@ -3822,7 +3824,7 @@ async function wordAdicion(e,o={}){
   b+=T('Agradecemos su atención y quedamos atentos a la confirmación de la novedad en el correo o teléfono indicados.',{p:{before:120}})+T('Cordialmente,',{p:{after:300}});
   b+=T('______________________________',{p:{after:0}})+T(rep.toUpperCase(),{b:true,p:{after:0}})+T((c.cargoRep||'Representante Legal')+(c.repDoc?' · C.C. '+cedula(c.repDoc):''),{p:{after:0}})+T(`${c.empresa||''} · NIT ${c.nit||''}`,{p:{after:120}});
   b+=T('Anexos: lo enunciado (3).',{sz:18,p:{after:0}});
-  await docCarta(b,'Solicitud de adición de empleador',nomLimpio(e.nombre)+'.docx');
+  await docCarta(b,'Solicitud de adición de empleador',nomDoc('Solicitud de adición de empleador',e.nombre)+'.docx');
   if(!c.repDoc||!c.telEmp)toast('Para que la carta salga completa, escriba la cédula del representante legal y el teléfono de la empresa en Parámetros');
 }
 async function wordAfil(e,k){
@@ -4731,7 +4733,7 @@ async function wordDesp0(lista,P){
   zip.file('word/_rels/document.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rel}</Relationships>`);
   zip.file('word/document.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS_W}><w:body>${body}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="400" w:right="850" w:bottom="300" w:left="850" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`);
   const blob=await zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
-  const nom=lista.length===1?nomLimpio(lista[0].e.nombre+' '+perTxt(P))+'.docx':`DESPRENDIBLES_${P.key.toUpperCase()}.docx`;
+  const nom=lista.length===1?nomDoc('Desprendible de nómina',lista[0].e.nombre+' '+perTxt(P))+'.docx':`DESPRENDIBLES_${P.key.toUpperCase()}.docx`;
   await guardarArchivo(nom,blob);
 }
 /* ---------- desprendibles en PDF: un archivo por empleado, tamaño media carta ---------- */
@@ -4784,7 +4786,7 @@ async function pdfDesprendibles(lista,P){
   if(lista.length>1&&typeof JSZip==='undefined')return toast('No se pudo cargar el compresor de archivos. Revise la conexión.');
   toast(lista.length>1?`Generando ${lista.length} desprendibles en PDF…`:'Generando el PDF…');
   const lg=logoDoc()||'',m=lg.match(/^data:image\/(png|jpe?g);base64,(.*)$/),lb=m?fromB64(m[2]):null,lt=m?(m[1]==='png'?'png':'jpg'):null;
-  const nom=r=>nomPortal(r.e.nombre,perTxt(P));
+  const nom=r=>nomPortal('Desprendible de nómina '+r.e.nombre,perTxt(P));
   if(lista.length===1){const b=await pdfDesp(lista[0],P,PL,lb,lt);return guardarArchivo(nom(lista[0]),new Blob([b],{type:'application/pdf'}))}
   const zip=new JSZip(),usados={};
   for(const r of lista){let n=nom(r);if(usados[n])n=n.replace('.pdf',`_${++usados[n]}.pdf`);else usados[n]=1;zip.file(n,await pdfDesp(r,P,PL,lb,lt))}
@@ -4971,7 +4973,7 @@ async function cartaWord(X,nombre){FONT_ACT=fuenteDe('cert');try{
   X.pars.forEach(p=>{b+=typeof p==='string'?wP(wR(p,o),{jc:'both',after:160,line:276}):wP(wR(p.t,{...o,b:!!p.b}),{after:160})});
   b+=wP(wR(X.cierre||'Atentamente,',o),{before:80,after:720,keep:true});X.firma.filter(Boolean).forEach((t,i)=>{b+=wP(wR(t,{b:i<2||!X.firmaLinea,sz:22}),{after:0,keep:true})});
   if(X.recibido)b+=wP(wR('CONSTANCIA DE RECIBIDO',{b:true,sz:22}),{before:480,after:160,keep:true})+wTbl([['Nombre del trabajador',''],['Firma y cédula',''],['Fecha y hora de recibido','']].map(r=>[{t:r[0],sz:20},{t:'',sz:20}]),[3000,5838]);
-  await generarDocx(b,nombre,nombre.replace(/\s+/g,'_').toUpperCase()+'.docx','cert');
+  await generarDocx(b,nombre,nomLimpio(nombre)+'.docx','cert');
 }finally{FONT_ACT=null}}
 /* paz y salvo: formato con los datos del empleado */
 async function pdfPazSalvo(e,PL){
@@ -4997,7 +4999,7 @@ async function wordPazSalvo(e){FONT_ACT=fuenteDe('ctr');try{const c=S.config,o={
   b+=wP(wR('Con la firma del presente documento, las partes certifican que el trabajador se encuentra a paz y salvo con las áreas relacionadas, salvo los valores pendientes aquí anotados.',o),{jc:'both',after:200});
   b+=wP(wR(`${c.ciudad||'Bogotá'}, ${fechaLarga(todayCO())}`,o),{after:560});
   b+=wTbl([[{t:'______________________________'},{t:'______________________________'}],[{t:(e.nombre||'').toUpperCase(),b:true},{t:F.n||(c.empresa||'').toUpperCase(),b:true}],[docC(e)+' '+cedula(e.doc||''),F.n?F.cg:'NIT '+(c.nit||'')],['Trabajador',(c.empresa||'').toUpperCase()]].map(r=>r.map(x=>typeof x==='object'?{...x,sz:19}:{t:x,sz:19})),[4419,4419],{noBorder:true});
-  await generarDocx(b,'Paz y salvo',`PAZ Y SALVO ${nomLimpio(e.nombre)}.docx`,'ctr')}finally{FONT_ACT=null}}
+  await generarDocx(b,'Paz y salvo',nomDoc('Paz y salvo',e.nombre)+'.docx','ctr')}finally{FONT_ACT=null}}
 async function wordAutDesc(e,items){FONT_ACT=fuenteDe('ctr');try{const c=S.config,o={sz:21},T={fill:DC(),color:'FFFFFF',b:true,sz:19};
   const L=(items||[]).filter(x=>+x.v>0),tot=L.reduce((a,x)=>a+(+x.v||0),0),fem=typeof femDe==='function'&&femDe(e);
   let b=wP(wR('AUTORIZACIÓN DE DESCUENTO',{b:true,sz:26}),{jc:'center',after:40})+wP(wR(`${(c.empresa||'').toUpperCase()} · NIT ${c.nit||''}`,{sz:18,color:'555B66'}),{jc:'center',after:240});
@@ -5009,7 +5011,7 @@ async function wordAutDesc(e,items){FONT_ACT=fuenteDe('ctr');try{const c=S.confi
   b+=wP(wR('Declaro que conozco y acepto el origen de los valores relacionados. En caso de terminación del contrato de trabajo antes de completar el pago, autorizo que el saldo pendiente se descuente en su totalidad de mi liquidación final de prestaciones sociales.',o),{jc:'both',after:160,line:276});
   b+=wP(wR('Los descuentos se harán sin afectar el salario mínimo legal y la parte inembargable del salario, salvo en la liquidación final, conforme a la ley.',o),{jc:'both',after:600,line:276});
   b+=wTbl([[{t:'______________________________'},{t:' '}],[{t:(e.nombre||'').toUpperCase(),b:true},{t:' '}],[docC(e)+' '+cedula(e.doc||''),' '],[fem?'Trabajadora':'Trabajador','Huella']].map(r=>r.map(x=>typeof x==='object'?{...x,sz:19}:{t:x,sz:19})),[5200,3638],{noBorder:true});
-  await generarDocx(b,'Autorización de descuento',`AUTORIZACION DESCUENTO ${nomLimpio(e.nombre)}.docx`,'ctr')}finally{FONT_ACT=null}}
+  await generarDocx(b,'Autorización de descuento',nomDoc('Autorización de descuento',e.nombre)+'.docx','ctr')}finally{FONT_ACT=null}}
 function panelDocsRet(e){
   const R=retDocsDe(e),c=S.config,ca=cesAplica(e),adj=k=>R[k+'File'];
   const fila=(k,tit,acc,nota='')=>`<tr><td><label class="chk" style="margin:0"><input type="checkbox" data-rdenv="${k}" ${R[k]?'checked':''} ${PERM.write?'':'disabled'}> ${tit}</label>${nota?`<div class="status" style="white-space:normal">${nota}</div>`:''}</td><td style="white-space:nowrap">${acc}</td><td class="status">${R[k]?'Enviado '+fCorta(R[k]):''}</td></tr>`;
@@ -5043,13 +5045,13 @@ function bindDocsRet(e){
   document.querySelectorAll('[data-rdenv]').forEach(i=>i.onchange=()=>{R[i.dataset.rdenv]=i.checked?todayCO():'';sv();renderLiq()});
   const o=()=>({fecha:R.fecha||todayCO(),ultimo:R.ultimo||e.retiro,efectiva:R.efectiva||R.ultimo||e.retiro,fondo:e.fces}),nom=t=>`${t} ${e.nombre}`;
   const gen=async k=>{try{
-    if(k==='acep')return await guardarArchivo(nomLimpio(e.nombre)+'.pdf',await cartaPDF(partesAcep(e,o()),nom('Aceptación de renuncia')));
-    if(k==='acepW')return await cartaWord(partesAcep(e,o()),nom('Aceptacion renuncia'));
-    if(k==='ces')return await guardarArchivo(nomLimpio(e.nombre)+'.pdf',await cartaPDF(partesCes(e,o()),nom('Autorización retiro de cesantías')));
-    if(k==='cesW')return await cartaWord(partesCes(e,o()),nom('Autorizacion retiro cesantias'));
+    if(k==='acep')return await guardarArchivo(nomDoc('Aceptación de renuncia',e.nombre)+'.pdf',await cartaPDF(partesAcep(e,o()),nom('Aceptación de renuncia')));
+    if(k==='acepW')return await cartaWord(partesAcep(e,o()),nom('Aceptación de renuncia'));
+    if(k==='ces')return await guardarArchivo(nomDoc('Autorización retiro de cesantías',e.nombre)+'.pdf',await cartaPDF(partesCes(e,o()),nom('Autorización retiro de cesantías')));
+    if(k==='cesW')return await cartaWord(partesCes(e,o()),nom('Autorización retiro de cesantías'));
     if(k==='liq'||k==='liqW'){const {F,L}=liqDe(e);return k==='liq'?await pdfLiq(e,F,L):await wordLiq(e,F,L)}
     if(k==='cert'){const F=certF(e.id);F.estado='retirado';F.retiro=e.retiro||F.retiro;F.fecha=R.fecha||todayCO();return await wordCert(F)}
-    if(k==='pys')return await guardarArchivo(nomLimpio(e.nombre)+'.pdf',await pdfPazSalvo(e));
+    if(k==='pys')return await guardarArchivo(nomDoc('Paz y salvo',e.nombre)+'.pdf',await pdfPazSalvo(e));
     if(k==='pysW')return await wordPazSalvo(e);
     if(k==='autW'){const F=(LQ.eid===e.id&&LQ.f)?LQ.f:liqF(e.id);return await wordAutDesc(e,(F.descs||[]).concat(+F.desc>0?[{t:'otro',c:F.descC||'',v:+F.desc}]:[]))}
   }catch(er){console.error(er);toast(/pdf/i.test(String(er))||!window.PDFLib?'No se pudo cargar el generador de PDF. Revise la conexión a internet.':'No se pudo generar: '+(er&&er.message||er))}};
@@ -5060,13 +5062,13 @@ function bindDocsRet(e){
   document.querySelectorAll('[data-rdx]').forEach(bt=>bt.onclick=()=>{idbDel(rdKey(e,bt.dataset.rdx)).catch(()=>{});delete R[bt.dataset.rdx+'File'];sv();renderLiq()});
   $('#rdZip').onclick=async()=>{if(typeof JSZip==='undefined'){toast('No se pudo cargar el compresor. Revise la conexión.');return}
     const zip=new JSZip(),orig=window.guardarArchivo,b=$('#rdZip');b.disabled=true;b.textContent='Preparando…';let n=0;
-    try{window.guardarArchivo=async(nm,blob)=>{zip.file(nm,blob);n++;return true};
+    try{window.guardarArchivo=async(nm,blob)=>{zip.file(String(nm).replace(/_+/g,' '),blob);n++;return true};
       for(const k of ['acep','liq','cert',...(cesAplica(e).ok?['ces']:[])])await gen(k);
       for(const k of ['pys','apo']){const a=R[k+'File'];if(a){try{zip.file(a.n,await rdLeer(e,k));n++}catch(x){}}}
       if(!R.pysFile)await gen(PYS_TPL.length>100?'pys':'pysW');
     }finally{window.guardarArchivo=orig;b.disabled=false;b.textContent='Descargar todos (.zip)'}
     if(!n){toast('No se generó ningún documento');return}
-    await guardarArchivo(nomLimpio(e.nombre)+'.zip',await zip.generateAsync({type:'blob'}));
+    await guardarArchivo(nomDoc('Documentos de retiro',e.nombre)+'.zip',await zip.generateAsync({type:'blob'}));
     if(!R.apoFile)toast('Falta adjuntar la certificación de aportes')};
 }
 function renderLiq(){
@@ -5194,7 +5196,7 @@ async function wordLiq0(e,F,L){
   b+=wP('',{after:500});
   b+=wTbl([[{t:'______________________________'},{t:'______________________________'}],[{t:e.nombre,b:true},{t:c.empresa.toUpperCase(),b:true}],[docC(e)+' '+cedula(e.doc),'NIT '+c.nit],['Trabajador',(c.firmante||'')+(c.cargoFirmante?' · '+c.cargoFirmante:'')]],[4419,4419],{noBorder:true});
   b+=wP(wR(`${c.ciudad||'Bogotá'}, ${fechaLarga(todayCO())}`,{sz:17,color:'555B66'}),{before:200});
-  await generarDocx(b,'Liquidación de Contrato',nomLimpio(e.nombre)+'.docx','liq');
+  await generarDocx(b,'Liquidación de Contrato',nomDoc('Liquidación de contrato',e.nombre)+'.docx','liq');
 }
 /* liquidación en PDF: una sola hoja, sin membrete */
 async function pdfLiq(e,F,L){DCX=colorLiq();try{return await pdfLiq0(e,F,L)}finally{DCX=null}}
@@ -5241,7 +5243,7 @@ async function pdfLiq0(e,F,L){
     return y};
   let k=1.15;while(medir(k,false)<M&&k>0.6)k-=0.03; // que quepa en una sola hoja
   medir(k,true);
-  await guardarArchivo(nomLimpio(e.nombre)+'.pdf',new Blob([await doc.save()],{type:'application/pdf'}));
+  await guardarArchivo(nomDoc('Liquidación de contrato',e.nombre)+'.pdf',new Blob([await doc.save()],{type:'application/pdf'}));
 }
 async function excelLiq(e,F,L){
   if(typeof XLSX==='undefined'){toast('No se pudo cargar el generador de Excel');return}
@@ -5252,7 +5254,7 @@ async function excelLiq(e,F,L){
     ['RESUMEN DESCUENTOS','','','','VALOR'],...L.ded.map(d=>[d.c,'','','',d.v]),['TOTAL DEDUCCIONES','','','',L.totDed],[],['VALOR LIQUIDACIÓN','','','',L.neto],['SON: '+L.letras],[],...(F.obs?[['OBSERVACIONES: '+F.obs]]:[])];
   const sh=XLSX.utils.aoa_to_sheet(a);sh['!cols']=[{wch:44},{wch:16},{wch:14},{wch:30},{wch:16}];
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,sh,'Liquidacion');
-  await guardarArchivo(nomLimpio(e.nombre)+'.xlsx',new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  await guardarArchivo(nomDoc('Liquidación de contrato',e.nombre)+'.xlsx',new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
 }
 
 /* ===================== prestaciones sociales (prima, cesantías, intereses, vacaciones) ===================== */
@@ -5686,7 +5688,7 @@ async function wordContrato(e,F,P){
   b+=wP(wR(`En constancia se firma en ${D.CIUDAD}, el ${D.FECHA_FIRMA_LETRAS} en dos (2) ejemplares de un mismo tenor, de los cuales uno (1) será para el Empleador y uno (1) para el Trabajador, el cual declara haberlo recibido.`,{sz:20}),{jc:'both',before:240,after:700});
   b+=wTbl([[{t:'El Empleador,'},{t:'El Trabajador,'}],[{t:' '},{t:' '}],[{t:'______________________________'},{t:'______________________________'}],[{t:D.REPRESENTANTE.toUpperCase(),b:true},{t:D.NOMBRE,b:true}],[D.CARGO_REPRESENTANTE,(D.TDOC_C||'C.C.')+' '+D.CEDULA]].map(r=>r.map(x=>typeof x==='object'?{...x,sz:20}:{t:x,sz:20})),[4419,4419],{noBorder:true});
   const mf=F.anexoManual!==false&&F.tipo!=='aprendizaje'?manualDe(F.cargo):null;if(mf)b+='<w:p><w:r><w:br w:type="page"/></w:r></w:p>'+wP(wR('ANEXO No. 1 AL CONTRATO DE TRABAJO',{b:true,sz:20}),{jc:'center',after:120})+manualXml(mf,e)+firmaManual(e);
-  await generarDocx(b,'Contrato de trabajo',nomLimpio(D.NOMBRE)+'.docx','ctr');
+  await generarDocx(b,'Contrato de trabajo',nomDoc('Contrato de trabajo',D.NOMBRE)+'.docx','ctr');
   }finally{FONT_ACT=null}
 }
 /* ---------- catálogo de otrosíes ---------- */
@@ -5791,7 +5793,7 @@ async function wordOtrosi(e,F,reg){
   b+=wP(wR(`En constancia se firma en ${D.CIUDAD}, el ${fechaLetrasCtr(F.firma)}, en dos (2) ejemplares del mismo tenor.`,{sz:20}),{jc:'both',before:240,after:700});
   b+=wTbl([[{t:'El Empleador,'},{t:'El Trabajador,'}],[{t:' '},{t:' '}],[{t:'______________________________'},{t:'______________________________'}],[{t:D.REPRESENTANTE.toUpperCase(),b:true},{t:D.NOMBRE,b:true}],[D.CARGO_REPRESENTANTE,(D.TDOC_C||'C.C.')+' '+D.CEDULA]].map(r=>r.map(x=>typeof x==='object'?{...x,sz:20}:{t:x,sz:20})),[4419,4419],{noBorder:true});
   const mo=(F.cDir&&manualDe(F.cargoDir))||(F.cCargo&&manualDe(F.cargoNuevo));if(mo)b+='<w:p><w:r><w:br w:type="page"/></w:r></w:p>'+wP(wR(`ANEXO AL OTROSÍ No. ${n}`,{b:true,sz:20}),{jc:'center',after:120})+manualXml(mo,e)+firmaManual(e);
-  await generarDocx(b,'Otrosí al contrato de trabajo',nomLimpio(D.NOMBRE)+'.docx','ctr');
+  await generarDocx(b,'Otrosí al contrato de trabajo',nomDoc('Otrosí al contrato de trabajo',D.NOMBRE)+'.docx','ctr');
   }finally{FONT_ACT=null}
 }
 /* ===================== manual de funciones por cargo ===================== */
@@ -5884,7 +5886,7 @@ function manualXml(m,e){
   return b;
 }
 function firmaManual(e){return wP(wR('Declaro que recibí, leí y entendí el presente manual de funciones, el cual hace parte integral de mi contrato de trabajo.',{sz:20}),{jc:'both',before:240,after:600})+wTbl([[{t:'______________________________',sz:20},{t:'______________________________',sz:20}],[{t:e?e.nombre:'Trabajador',b:true,sz:20},{t:(S.config.repLegal||S.config.firmante||'').toUpperCase(),b:true,sz:20}],[{t:e?docC(e)+' '+cedula(e.doc):'C.C.',sz:20},{t:S.config.cargoRep||'Empleador',sz:20}]],[4419,4419],{noBorder:true})}
-async function wordManual(m,e){FONT_ACT=fuenteDe('ctr');try{await generarDocx(manualXml(m,e)+firmaManual(e),'Manual de funciones',`MANUAL_FUNCIONES_${nrm(m.cargo).replace(/[^a-z0-9]+/gi,'_').toUpperCase()}${e?'_'+nomArch(e.nombre):''}.docx`,'ctr')}finally{FONT_ACT=null}}
+async function wordManual(m,e){FONT_ACT=fuenteDe('ctr');try{await generarDocx(manualXml(m,e)+firmaManual(e),'Manual de funciones',nomDoc('Manual de funciones '+nomLimpio(m.cargo),e?e.nombre:'')+'.docx','ctr')}finally{FONT_ACT=null}}
 async function wordManualTodo(){FONT_ACT=fuenteDe('ctr');try{const ms=manuales();if(!ms.length)return toast('No hay cargos en el manual');
   let b=wP(wR(`MANUAL DE FUNCIONES · ${(S.config.empresa||'').toUpperCase()}`,{b:true,sz:26}),{jc:'center',after:240});
   b+=ms.map(m=>manualXml(m,null)).join('<w:p><w:r><w:br w:type="page"/></w:r></w:p>');
@@ -5998,8 +6000,8 @@ function bindContratos(){
   document.querySelectorAll('[data-fjind]').forEach(b=>b.onclick=()=>abrirOtr(b.dataset.fjind,'cIndef'));
   const noPr=async(id,word)=>{const e=S.emps[id];if(!e)return;const I=fijoInfo(e),hoy=todayCO();if(!I.fin)return toast('Escriba primero la fecha de terminación del contrato en la columna «Termina»');
     const d=Math.round((D(I.fin)-D(hoy))/864e5);if(d<30&&!confirm(`Faltan ${d} días para el vencimiento (${fCorta(I.fin)}). El preaviso debe entregarse con al menos 30 días de anticipación; si se entrega tarde, el contrato se entiende prorrogado. ¿Generar la carta de todas formas?`))return;
-    const X=partesNoProrr(e,{fecha:hoy}),nom=`No prorroga contrato ${e.nombre}`;
-    try{if(word)await cartaWord(X,nom);else await guardarArchivo(nomLimpio(e.nombre)+'.pdf',await cartaPDF(X,nom));
+    const X=partesNoProrr(e,{fecha:hoy}),nom=`Carta de no prórroga ${e.nombre}`;
+    try{if(word)await cartaWord(X,nom);else await guardarArchivo(nomLimpio(nom)+'.pdf',await cartaPDF(X,nom));
       e.noProrr={fecha:hoy,fin:I.fin};persist('emp',e.id);bitacora(`Generó la carta de no prórroga de ${e.nombre} (vence ${fCorta(I.fin)})`);renderContratos()}catch(er){console.error(er);toast('No se pudo generar la carta: '+(er&&er.message||er))}};
   document.querySelectorAll('[data-fjnp]').forEach(b=>b.onclick=()=>noPr(b.dataset.fjnp,false));
   document.querySelectorAll('[data-fjup]').forEach(inp=>inp.onchange=async()=>{const e=S.emps[inp.dataset.fjup],file=inp.files&&inp.files[0];if(!e||!file)return;const I=fijoInfo(e);if(!I.fin)return toast('Escriba primero la fecha de terminación del contrato en la columna «Termina»');
@@ -6063,6 +6065,7 @@ async function docCarta(body,titulo,nombre){let t=null;for(const k of ['cert','c
 async function docTH(body,titulo,nombre){FONT_ACT=fuenteDe('ctr');try{await generarDocx(body,titulo,nombre,'ctr')}finally{FONT_ACT=null}}
 const slug=t=>nrm(t||'').replace(/[^a-z0-9]+/gi,'_').toUpperCase();
 /* nombres de archivo del portal: solo el nombre del empleado, con espacios y sin guiones */
+const nomDoc=(doc,persona)=>(doc+' '+nomLimpio(persona)).trim(); // archivos: documento + nombre del empleado
 const nomLimpio=t=>String(t||'').replace(/[\\/:*?"<>|_·]+/g,' ').replace(/\s+/g,' ').trim()||'Documento';
 const nomPortal=(nombre,extra)=>nomLimpio(nombre)+(extra?' '+nomLimpio(extra):'')+'.pdf';
 const perTxt=P=>P?`${MESESL[P.m-1]||''} ${P.y}${P.tipo==='q1'?' 1a quincena':P.tipo==='q2'?' 2a quincena':''}`:'';
@@ -6256,7 +6259,7 @@ async function wordActaDot(lista,anio,n){FONT_ACT=fuenteDe('ctr');try{const brk=
     b+=P_('El trabajador declara que recibió a satisfacción la dotación descrita, nueva y adecuada a la naturaleza de sus labores, y se compromete a usarla durante la jornada de trabajo, de conformidad con el artículo 233 del Código Sustantivo del Trabajo. Si no la usa, el empleador quedará eximido de entregarle la siguiente.');
     if(x.obs)b+=P_('Observaciones: '+x.obs);
     b+=wP('',{after:500})+wTbl([[{t:'______________________________',sz:20},{t:'______________________________',sz:20}],[{t:(e.nombre||'').toUpperCase(),b:true,sz:20},{t:'Entrega: talento humano',b:true,sz:20}],[{t:docC(e)+' '+cedula(e.doc),sz:18},{t:'',sz:18}]],[4419,4419],{noBorder:true});return b}).join(brk);
-  await generarDocx(body,'Entrega de dotación',lista.length===1?nomLimpio(lista[0].e.nombre)+'.docx':`ACTAS_DOTACION_${anio}_${n}.docx`,'ctr')}finally{FONT_ACT=null}}
+  await generarDocx(body,'Entrega de dotación',lista.length===1?nomDoc('Entrega de dotación',lista[0].e.nombre)+'.docx':`ACTAS_DOTACION_${anio}_${n}.docx`,'ctr')}finally{FONT_ACT=null}}
 function renderDot(){
   const c=S.config,hoy=todayCO(),anio=TH.dotAnio||+hoy.slice(0,4),n=TH.dotN||(ENTREGAS.find(x=>`${anio}-${x[2]}`>=hoy)||ENTREGAS[2])[0],L=thD().dot,items=(c.dotItems||'Camisa o blusa (2)|Pantalón (2)|Par de zapatos (1)');
   const emps=empAll().filter(e=>e.activo!==false||(e.retiro&&e.retiro>=`${anio}-01-01`)),reg=e=>L.find(x=>x.empId===e.id&&x.anio===anio&&x.n===n);
@@ -6318,7 +6321,7 @@ function bindExp(){const e=TH.expE?S.emps[TH.expE]:null;
   document.querySelectorAll('[data-exd]').forEach(b=>b.onclick=async()=>{await idbDel(docKey(e.id,b.dataset.exd));e.docsIng=(e.docsIng||[]).filter(x=>x.id!==b.dataset.exd);persist('emp',e.id);renderTH()});
   const z=$('#exZip');if(z)z.onclick=async()=>{if(typeof JSZip==='undefined')return toast('No se pudo cargar el compresor. Revise la conexión.');const zip=new JSZip();let n=0,f=0;
     for(const d of (e.docsIng||[])){try{zip.file(`${slug(d.tipo)}/${d.nombre}`,await leerDocEmp(e,d));n++}catch(er){f++}}
-    if(!n)return toast('Este empleado no tiene archivos guardados en este computador');await guardarArchivo(nomLimpio(e.nombre)+'.zip',await zip.generateAsync({type:'blob'}));if(f)toast(`${f} archivo(s) no estaban en este computador`)};
+    if(!n)return toast('Este empleado no tiene archivos guardados en este computador');await guardarArchivo(nomDoc('Expediente',e.nombre)+'.zip',await zip.generateAsync({type:'blob'}));if(f)toast(`${f} archivo(s) no estaban en este computador`)};
 }
 /* ================= Firma electrónica de documentos (Ley 527 de 1999 · Decreto 2364 de 2012, compilado en el Decreto 1074 de 2015) ================= */
 const feD=()=>{const P=ptD();P.firmas=P.firmas||{};return P.firmas};
@@ -6438,12 +6441,12 @@ async function portalFirmaCargar(f){try{const r=await nubeFetchW('getdoc',null,P
   const EK=await aesKey(PP.ek),b=fromB64(decT(await aesDec(EK,JSON.parse(r.doc))));if(await sha256Hex(b)!==f.h)throw 'El documento no coincide con el que envió Talento Humano. No lo firme y avise.';
   PFIR.bytes=b;if(PFIR.url)URL.revokeObjectURL(PFIR.url);PFIR.url=URL.createObjectURL(new Blob([b],{type:'application/pdf'}))}catch(e){PFIR.act=null;PFIR.msg=typeof e==='string'?e:'No se pudo cargar el documento. Revise el internet.'}portalVista();const s=$('#pt-fir');if(s)s.scrollIntoView({block:'start'})}
 function portalFirmaBind(){document.querySelectorAll('[data-pfa]').forEach(b=>b.onclick=()=>{const f=PP.d.fir.find(x=>x.id===b.dataset.pfa);PFIR.act=f.id;PFIR.url=null;PFIR.bytes=null;PFIR.msg=null;PFIR.trazo=false;portalVista();portalFirmaCargar(f)});
-  document.querySelectorAll('[data-pfs]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const r=await nubeFetchW('getdoc',null,PW,'pfs_'+b.dataset.pfs);if(!r||!r.ok||!r.doc)throw 0;const EK=await aesKey(PP.ek),u=fromB64(decT(await aesDec(EK,JSON.parse(r.doc))));const f=PP.d.fir.find(x=>x.id===b.dataset.pfs);await guardarArchivo(nomPortal(PP.d.emp.nombre,'firmado'),new Blob([u],{type:'application/pdf'}))}catch(e){alertaPortal('Todavía no está disponible la copia firmada. Intente más tarde.')}b.disabled=false});
+  document.querySelectorAll('[data-pfs]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const r=await nubeFetchW('getdoc',null,PW,'pfs_'+b.dataset.pfs);if(!r||!r.ok||!r.doc)throw 0;const EK=await aesKey(PP.ek),u=fromB64(decT(await aesDec(EK,JSON.parse(r.doc))));const f=PP.d.fir.find(x=>x.id===b.dataset.pfs);await guardarArchivo(nomPortal((f&&f.t||'Documento')+' '+PP.d.emp.nombre,'firmado'),new Blob([u],{type:'application/pdf'}))}catch(e){alertaPortal('Todavía no está disponible la copia firmada. Intente más tarde.')}b.disabled=false});
   const cv=$('#pfCv');if(!cv)return;const f=PP.d.fir.find(x=>x.id===PFIR.act),ctx=cv.getContext('2d');ctx.lineWidth=2.6;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#14223d';let dib=false;
   const pt=ev=>{const r=cv.getBoundingClientRect();return [(ev.clientX-r.left)*cv.width/r.width,(ev.clientY-r.top)*cv.height/r.height]};
   cv.onpointerdown=ev=>{dib=true;cv.setPointerCapture(ev.pointerId);const [x,y]=pt(ev);ctx.beginPath();ctx.moveTo(x,y)};cv.onpointermove=ev=>{if(!dib)return;const [x,y]=pt(ev);ctx.lineTo(x,y);ctx.stroke();PFIR.trazo=true};cv.onpointerup=cv.onpointercancel=()=>{dib=false};
   $('#pfClr').onclick=()=>{ctx.clearRect(0,0,cv.width,cv.height);PFIR.trazo=false};$('#pfCan').onclick=()=>{PFIR.act=null;portalVista()};
-  const dl=$('#pfDl');if(dl)dl.onclick=()=>guardarArchivo(nomPortal(PP.d.emp.nombre),new Blob([PFIR.bytes],{type:'application/pdf'}));
+  const dl=$('#pfDl');if(dl)dl.onclick=()=>guardarArchivo(nomPortal(((PP.d.fir||[]).find(x=>x.id===PFIR.act)||{t:'Documento'}).t+' '+PP.d.emp.nombre),new Blob([PFIR.bytes],{type:'application/pdf'}));
   const er=$('#pfErr'),E=PP.d.emp;
   const enviar=async sol=>{const r=await nubeFetchW('psol',{n:PP.n,auth:PP.auth,sol:{...sol,fid:f.id,nombre:E.nombre,doc:E.doc,cargo:E.cargo,enviada:new Date().toISOString()}},PW);if(!r||!r.ok)throw 0;let env={};try{env=JSON.parse(localStorage.getItem(PW+'.fir.'+PP.n)||'{}')}catch(e){}env[f.id]=sol.tipo;try{localStorage.setItem(PW+'.fir.'+PP.n,JSON.stringify(env))}catch(e){}};
   $('#pfFirmar').onclick=async ev=>{er.textContent='';const nom=$('#pfNom').value.trim(),doc=$('#pfDoc').value.replace(/\D/g,'');
@@ -6688,7 +6691,7 @@ async function wordOferta(v,c){const cfg=S.config,of=c.oferta||{},sal=+(of.salar
   b+=T(`Le agradecemos confirmar su aceptación${of.vence?' a más tardar el '+fechaTxt(of.vence):''}, respondiendo a este correo o firmando esta carta.`)+T('Bienvenido(a) a nuestro equipo.'.replace('Bienvenido(a)',fem?'Bienvenida':'Bienvenido'));
   b+=T('Cordialmente,',{p:{after:600}})+T('______________________________',{p:{after:0}})+T(cfg.firmante||cfg.repLegal||'',{b:true,p:{after:0}})+T(cfg.cargoFirmante||'Representante Legal',{p:{after:0}})+T(cfg.empresa||'',{p:{after:360}});
   b+=T('Acepto la oferta en las condiciones descritas:',{b:true,p:{before:200,after:500}})+T('______________________________',{p:{after:0}})+T(String(c.nombre||'').toUpperCase(),{b:true,p:{after:0}})+T(`${c.tipoDoc||'CC'} ${cedula(c.doc||'')}`,{p:{after:0}})+T('Fecha: ____________________');
-  await docTH(b,'Carta oferta',nomLimpio(c.nombre)+'.docx')}
+  await docTH(b,'Carta oferta',nomDoc('Carta oferta',c.nombre)+'.docx')}
 function bindSel(){
   const sv=()=>{persist('th');renderTH()};
   const nw=$('#seNew');if(nw)nw.onclick=()=>{SELV.nueva=true;renderTH();setTimeout(()=>{const i=$('#seCar');if(i)i.focus()},30)};
@@ -7157,7 +7160,7 @@ function psImportar(sh){const d=psD();let nuevos=0,act=0,hist=0,crea=[];const an
 function psXlsLista(){if(typeof XLSX==='undefined')return toast('No se pudo cargar el generador de Excel. Revise la conexión.');
   const H=['Nombres y apellidos','Tipo doc.','Documento','Equipo','Estado','Celular','Correo','Dirección','EPS','Pensión','ARL','Clase ARL','Operador planilla','Banco','Cuenta','Honorario fijo','Contacto emergencia','Celular','Parentesco','Fecha contrato','Documentos'];
   const rows=psAll().map(p=>[p.nombre,p.tipoDoc||'CC',p.doc,p.equipo||'',p.retirado?'Retirado':'Activo',p.cel||'',p.correo||'',p.direccion||'',p.eps||'',p.afp||'',p.arl||'',p.arlClase||'I',p.operador||'',p.banco||'',p.cuenta||'',+(p.fijo??psCfg().fijo),p.emNom||'',p.emCel||'',p.emPar||'',p.inicio||'',`${PS_DOCS.filter(t=>(p.docs||[]).some(d=>d.tipo===t)).length}/${PS_DOCS.length}`]);
-  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([H,...rows]),'Prestadores');XLSX.writeFile(wb,`Prestadores_servicios_${todayCO()}.xlsx`)}
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([H,...rows]),'Prestadores');XLSX.writeFile(wb,`Prestadores de servicios ${todayCO()}.xlsx`)}
 /* --- 2. ventas y honorarios del mes --- */
 const psEstTxt=L=>{const e=(L||{}).ssEst;return e==='pagada'?`<span class="pill good">Pagada${L.ssFecha?' '+fCorta(L.ssFecha):''}</span>`:e==='generada'?'<span class="pill">Generada</span>':e==='pendiente'?'<span class="pill warn">Pendiente</span>':'—'};
 function psVistaMes(){const mes=PSV.mes,L=psActivosMes(mes);
@@ -7217,7 +7220,7 @@ function psXlsMes(mes){if(typeof XLSX==='undefined')return toast('No se pudo car
   const rows=psActivosMes(mes).map(p=>{const r=psCalc(p,mes),s=r.ss;return [p.nombre,p.doc,p.equipo||'',r.seg?r.seg.n:r.nVeh,r.seg?r.seg.val:r.bv,r.bc,r.bd,r.cSat,r.res,r.ll,-r.aj,r.fijo,r.otros,r.ingreso,s.aplica?s.ibc:0,s.sal,s.pen,s.fsp,s.arl,s.ccf,s.aplica?s.total:'NO',s.aplica?(r.descSS?'Escalautos (descuento)':'El prestador'):'',r.L.ssEst||'',r.ret,r.desc,r.neto,r.L.pagado||'',r.L.obs||'']});
   const det=[['Asesor','Fecha','Cliente','Vehículo','Valor venta','% bono','Bono vehículo','Crédito','Bono crédito','Precio mínimo','Precio base','Bono diferencial','Retoma','Cambio llaves','Errores','Ajuste','Reversado']];
   psActivosMes(mes).forEach(p=>{const r=psCalc(p,mes);(r.L.ventas||[]).forEach(v=>{const d=r.det.find(x=>x.v===v)||{};det.push([p.nombre,v.fecha||'',v.cliente||'',v.placa||'',+v.valor||0,d.pv||0,d.bv||0,+v.cred||0,d.bc||0,+v.pmin||0,+v.pbase||0,d.bd||0,v.ret||'',d.ll||0,+v.err||0,-(d.aj||0),v.rev?'Sí':''])})});
-  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([H,...rows]),'Honorarios y seg social');XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(det),'Ventas');XLSX.writeFile(wb,`Prestadores_${mes}.xlsx`)}
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([H,...rows]),'Honorarios y seg social');XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(det),'Ventas');XLSX.writeFile(wb,`Prestadores ${mes}.xlsx`)}
 /* --- 3. seguridad social del mes --- */
 function psVistaSS(){const mes=PSV.mes,sm=+S.config.smmlv,R=psActivosMes(mes).map(p=>({p,r:psCalc(p,mes)}));
   let h=`<div class="bar"><input class="free" type="month" id="psMesS" value="${mes}" aria-label="Mes"><span class="status">Aportes como independientes sobre los honorarios de ${psMesTxt(mes)} (mes vencido)</span><span class="grow"></span><button class="free" id="psXs">Descargar Excel</button></div>
@@ -7517,7 +7520,7 @@ function bindPtSols(){document.querySelectorAll('[data-ptc]').forEach(b=>b.oncli
     sstL('rep').push({id:sstId(),fecha:d.fecha||String(x.fecha).slice(0,10),tipo:d.clase||'Condición insegura',sede:d.sede||'',lugar:d.lugar||'',desc:d.desc||'',quien:(x.e?x.e.nombre:d.nombre||'')+' (portal)',estado:'Abierto'});sstSave();bitacora('Pasó a SST un reporte del portal');
     try{await nubeFetchW('psolset',{id:x.id,estado:'atendida',tok:await nubeTok()},PW)}catch(e){}toast('Reporte agregado en SST › Reportes e incidentes');PT.t=0;portalSols()});marcar('data-ptap','aprobada','Aprobó');marcar('data-ptng','negada','Negó');
   document.querySelectorAll('[data-ptpdf]').forEach(b=>b.onclick=async()=>{const x=(PT.sols||[]).find(s=>s.id===b.dataset.ptpdf);if(!x)return;const E=x.e||{nombre:x.d.nombre,doc:x.d.doc,cargo:x.d.cargo};
-    try{const bl=await pdfSolPermiso({...x.d,estado:x.estado,atendida:x.atendida},E,portalCfg());await guardarArchivo(nomLimpio(E.nombre)+'.pdf',new Blob([bl],{type:'application/pdf'}))}catch(e){toast('No se pudo generar el PDF')}})}
+    try{const bl=await pdfSolPermiso({...x.d,estado:x.estado,atendida:x.atendida},E,portalCfg());await guardarArchivo(nomDoc('Solicitud de permiso',E.nombre)+'.pdf',new Blob([bl],{type:'application/pdf'}))}catch(e){toast('No se pudo generar el PDF')}})}
 
 /* ---------- certificado laboral en PDF con sello ---------- */
 async function pdfCertSello(F,C){const PL=await cargarPdfLib();const {PDFDocument,StandardFonts,rgb}=PL;const doc=await PDFDocument.create(),pg=doc.addPage([612,792]);
@@ -7684,7 +7687,7 @@ function portalPermBind(){const E=PP.d.emp,D=$('#ppPermD');if(!D)return;D.ontogg
   const hh=()=>{const a=$('#pmHd').value,b=$('#pmHh').value;if(a&&b&&b>a&&!$('#pmHoras').dataset.man){const [h1,m1]=a.split(':').map(Number),[h2,m2]=b.split(':').map(Number);$('#pmHoras').value=Math.round(((h2*60+m2)-(h1*60+m1))/30)/2}guarda()};
   $('#pmHd').onchange=hh;$('#pmHh').onchange=hh;$('#pmHoras').oninput=ev=>{ev.target.dataset.man=1};
   const valida=d=>{if(!d.clase)return 'Elija el tipo de solicitud';if(d.clase==='Otro'&&!d.otro)return 'Escriba cuál es la solicitud';if(!d.desde)return 'Escriba la fecha desde';if(d.hasta&&d.hasta<d.desde)return 'La fecha hasta es anterior a la fecha desde';if(!d.just)return 'Escriba la justificación';return ''};
-  $('#pmPdf').onclick=async()=>{const d=portalPermLeer(),er=valida(d);$('#pmErr').textContent=er;if(er)return;try{const b=await pdfSolPermiso(d,E,PP.com);await guardarArchivo(nomPortal(E.nombre),new Blob([b],{type:'application/pdf'}))}catch(e){toast('No se pudo generar el PDF. Revise el internet.')}};
+  $('#pmPdf').onclick=async()=>{const d=portalPermLeer(),er=valida(d);$('#pmErr').textContent=er;if(er)return;try{const b=await pdfSolPermiso(d,E,PP.com);await guardarArchivo(nomPortal('Solicitud de permiso '+E.nombre),new Blob([b],{type:'application/pdf'}))}catch(e){toast('No se pudo generar el PDF. Revise el internet.')}};
   $('#pmEnv').onclick=async()=>{const b=$('#pmEnv'),d=portalPermLeer(),er=valida(d);$('#pmErr').textContent=er;if(er)return;b.disabled=true;b.textContent='Enviando…';
     try{const r=await nubeFetchW('psol',{n:PP.n,auth:PP.auth,sol:{...d,nombre:E.nombre,doc:E.doc,cargo:E.cargo,enviada:new Date().toISOString()}},PW);if(!r.ok)throw 0;
       PP.perm=null;PP.permAbierto=false;PP.msg=`Su solicitud de <b>${esc(d.clase==='Otro'?d.otro:d.clase)}</b> quedó enviada a Talento Humano.${(PP.com.cfg||{}).correoEmp&&d.sop.length?` Recuerde enviar los soportes al correo ${esc(PP.com.cfg.correoEmp)}.`:''}`;portalVista();scrollTo({top:0})}
@@ -7779,7 +7782,7 @@ function portalBind(){const s=$('#ppSalir');if(s)s.onclick=()=>{PP.d=null;PP.aut
   const cf=$('#ppCf');if(cf)cf.onsubmit=async ev=>{ev.preventDefault();const e=$('#ppCe'),a=$('#ppC0').value,b1=$('#ppC1').value,b2=$('#ppC2').value;if(b1.length<8)return e.textContent='La clave nueva debe tener mínimo 8 caracteres';if(b1!==b2)return e.textContent='Las claves nuevas no coinciden';
     $('#ppCb').disabled=true;try{const d0=await pbDerive(PP.doc,a,PP.salt);if(d0.auth!==PP.auth)throw 'La clave actual no es correcta';const d1=await pbDerive(PP.doc,b1,PP.salt);const wpin=await aesEnc(d1.k,PP.ek);
       const r=await nubeFetchW('ppin',{n:PP.n,auth:d0.auth,nauth:d1.auth,wpin},PW);if(!r.ok)throw r.error==='clave'?'La clave actual no es correcta':'No se pudo guardar';PP.auth=d1.auth;PP.vista='inicio';PP.msg='Su clave quedó cambiada.';portalVista()}catch(x){e.textContent=typeof x==='string'?x:'No se pudo guardar. Revise el internet.';$('#ppCb').disabled=false}};
-  const c=$('#ppCert');if(c)c.onclick=async()=>{c.disabled=true;c.textContent='Generando…';try{const b=await pdfCertSello(portalCertF(),PP.com);await guardarArchivo(nomPortal(PP.d.emp.nombre),new Blob([b],{type:'application/pdf'}))}catch(e){toast('No se pudo generar el certificado. Revise el internet.')}c.disabled=false;c.textContent='Descargar certificado (PDF)'};
+  const c=$('#ppCert');if(c)c.onclick=async()=>{c.disabled=true;c.textContent='Generando…';try{const b=await pdfCertSello(portalCertF(),PP.com);await guardarArchivo(nomPortal((PP.d.emp.ps?'Certificación de prestación de servicios ':'Certificación laboral ')+PP.d.emp.nombre),new Blob([b],{type:'application/pdf'}))}catch(e){toast('No se pudo generar el certificado. Revise el internet.')}c.disabled=false;c.textContent='Descargar certificado (PDF)'};
   const se=$('#psEnv');if(se)se.onclick=async()=>{se.disabled=true;try{const r=await nubeFetchW('psol',{n:PP.n,auth:PP.auth,sol:{tipo:'cert_firmado',dirigido:$('#psDir').value.trim(),conSal:$('#psSal').checked,obs:$('#psObs').value.trim(),contacto:$('#psCon').value.trim(),nombre:PP.d.emp.nombre}},PW);if(!r.ok)throw 0;PP.msg='Solicitud enviada. Talento Humano le enviará el certificado firmado.';portalVista()}catch(e){se.disabled=false;toast('No se pudo enviar la solicitud. Intente de nuevo.')}};
   document.querySelectorAll('[data-ppd]').forEach(b=>b.onclick=async()=>{const x=PP.d.desp[+b.dataset.ppd];const [mes,tipo]=x.k.split('_');try{await pdfDesprendibles([x.row],periodo(mes,tipo))}catch(e){toast('No se pudo generar el PDF')}})}
 
@@ -7830,7 +7833,7 @@ async function wordCertPS(F){{const f=[!F.nombre&&'el nombre',!F.doc&&'el númer
   b+=wP(wR(T.p4,o),{jc:'both',after:360,line:300})+wP(wR('Atentamente,',o),{after:900});
   b+=wP(wR((F.firmante||'').toUpperCase(),{b:true,sz:22}),{after:0})+wP(wR(ortoFix(F.cargoF||''),{b:true,sz:22}),{after:0});
   bitacora(`Expidió certificación de prestación de servicios a ${F.nombre}`);
-  await generarDocx(b,'Certificación de prestación de servicios',nomLimpio(F.nombre)+'.docx','cert')}finally{FONT_ACT=null}}
+  await generarDocx(b,'Certificación de prestación de servicios',nomDoc('Certificación de prestación de servicios',F.nombre)+'.docx','cert')}finally{FONT_ACT=null}}
 /* promedio salarial mensual: salario básico ponderado + promedio de recargos, extras y comisiones de los últimos 12 meses (o desde el ingreso) */
 function promSalarial(e){try{const hoy=todayCO(),fin=e.retiro&&e.retiro<hoy?e.retiro:hoy,ini=maxF(e.ingreso||fin,addDays(fin,-364));if(fin<ini)return 0;
   let t=0,d=0;mesesEntre(ini,fin).forEach(m=>{const a=maxF(ini,m+'-01'),b=finMes(m)<fin?finMes(m):fin,dd=d360(a,b);t+=salarioEn(e,{ini:a})*dd;d+=dd});
@@ -7951,7 +7954,7 @@ async function wordCta(F){FONT_ACT=fuenteDe('cert');try{
   b+=wP(wR('Asunto: ',{...o,b:true})+wR(X.asunto,o),{after:200})+wP(wR('Respetados señores:',o),{after:160});
   X.pars.forEach(t=>{b+=wP(wR(t,o),{jc:'both',after:160,line:276})});
   b+=wP(wR('Atentamente,',o),{before:80,after:720,keep:true})+wP(wR(X.firma[0],{b:true,sz:22}),{after:0,keep:true})+wP(wR(X.firma[1],{b:true,sz:22}),{after:0,keep:true})+wP(wR(X.firma[2],o),{after:0});
-  await generarDocx(b,'Carta de apertura de cuenta',nomLimpio(F.nombre)+'.docx','cert');
+  await generarDocx(b,'Carta de apertura de cuenta',nomDoc('Carta de apertura de cuenta',F.nombre)+'.docx','cert');
 }finally{FONT_ACT=null}}
 async function pdfCta(F){
   let PL;try{PL=await cargarPdfLib()}catch(e){return toast('No se pudo cargar el generador de PDF. Revise la conexión a internet.')}
@@ -7980,7 +7983,7 @@ async function pdfCta(F){
     if(o.just){const ws=t.split(' ');if(ws.length>1){const wt=ws.reduce((a,w)=>a+f.widthOfTextAtSize(w,sz),0),sp=(TW-wt)/(ws.length-1);let x=izq;ws.forEach(w=>{pg.drawText(w,{x,y,size:sz,font:f,color:NEG});x+=f.widthOfTextAtSize(w,sz)+sp});return}}
     pg.drawText(t,{x:izq,y,size:sz,font:f,color:NEG})});
   const bytes=await doc.save();
-  await guardarArchivo(nomLimpio(F.nombre)+'.pdf',new Blob([bytes],{type:'application/pdf'}));
+  await guardarArchivo(nomDoc('Carta de apertura de cuenta',F.nombre)+'.pdf',new Blob([bytes],{type:'application/pdf'}));
 }
 async function wordCert0(F){
   const c=S.config,T=textoCert(F),o={sz:22};
@@ -7991,7 +7994,7 @@ async function wordCert0(F){
   b+=wP(wR('Cualquier información adicional, con gusto será suministrada por medio de nuestros canales de contacto'+(c.contacto?': '+c.contacto:'')+'.',o),{jc:'both',after:240,line:300});
   b+=wP(wR(T.p3,o),{jc:'both',after:360,line:300})+wP(wR('Atentamente,',o),{after:900});
   b+=wP(wR(F.firmante.toUpperCase(),{b:true,sz:22}),{after:0})+wP(wR(ortoFix(F.cargoF),{b:true,sz:22}),{after:0});
-  await generarDocx(b,'Certificación Laboral',nomLimpio(F.nombre)+'.docx','cert');
+  await generarDocx(b,'Certificación Laboral',nomDoc('Certificación laboral',F.nombre)+'.docx','cert');
 }
 
 /* ===================== conservar el cursor al volver a la página o cuando la pantalla se actualiza sola ===================== */
@@ -8068,6 +8071,10 @@ function migrar(){
   { // Inversiones Gaitán Hernández (Farmaser) y Productores JS quedan en Soacha: las cartas decían Bogotá por el valor inicial
     const fix=cfg=>{if(!cfg||cfg.migCiu1)return false;const n=String(cfg.nit||'').replace(/\D/g,'');if(/^(901182851|901857978)/.test(n)&&(!cfg.ciudad||/^bogot/i.test(nrm(cfg.ciudad))))cfg.ciudad='Soacha';cfg.migCiu1=true;return true};
     if(MODO!=='general'){if(S&&S.config&&fix(S.config))saveLocal()}
+    else if(DATA&&DATA.empresas){sync();let ch=false;Object.values(DATA.empresas).forEach(em=>{if(fix(em.config))ch=true});if(ch){if(DATA.actual&&DATA.empresas[DATA.actual])cargarDatos(DATA.empresas[DATA.actual]);saveLocal()}}}
+  { // Productores JS: colores de su logo (menú azul oscuro, botones verdes); una sola vez, luego se puede cambiar en Parámetros
+    const fix=cfg=>{if(!cfg||cfg.migColJS||!esProdJS(cfg))return false;cfg.colorApp='#1E7A34';cfg.colorNav='#0B1B3F';cfg.migColJS=true;return true};
+    if(MODO!=='general'){if(S&&fix(S.config))saveLocal()}
     else if(DATA&&DATA.empresas){sync();let ch=false;Object.values(DATA.empresas).forEach(em=>{if(fix(em.config))ch=true});if(ch){if(DATA.actual&&DATA.empresas[DATA.actual])cargarDatos(DATA.empresas[DATA.actual]);saveLocal()}}}
   if(MODO==='general'&&DATA&&DATA.empresas&&!DATA.mig8){sync();Object.entries(DATA.empresas).forEach(([id,em])=>{if(/^901594919/.test(String((em.config||{}).nit||'').replace(/\D/g,''))){DATA.ocultas=DATA.ocultas||{};DATA.ocultas[id]=em;delete DATA.empresas[id];if(DATA.actual===id)DATA.actual=null}});DATA.mig8=true;saveLocal()}
   if(MODO==='general'&&DATA&&DATA.empresas&&!DATA.mig9){sync();Object.entries(DATA.empresas).forEach(([id,em])=>{if(/^901182851/.test(String((em.config||{}).nit||'').replace(/\D/g,''))){DATA.ocultas=DATA.ocultas||{};DATA.ocultas[id]=em;delete DATA.empresas[id];if(DATA.actual===id)DATA.actual=null}});DATA.mig9=true;saveLocal()} // Farmaser también lleva su nómina aparte // Escalautos lleva su nómina aparte: no va en la app de SER SAS

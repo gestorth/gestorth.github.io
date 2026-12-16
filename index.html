@@ -3710,7 +3710,7 @@ function contComprobantes(mes){const c=S.config,[y,m]=mes.split('-').map(Number)
   const TE=e=>({id:String(e.doc||'').replace(/\D/g,'')||String(e.doc||''),n:e.nombre||''}),TN=n=>({id:contNit(n),n:n||'(sin entidad)'}),emp={id:String(c.nit||'').replace(/[^\d]/g,'').slice(0,9),n:c.empresa||''};
   // 1. causación de nómina
   X.filas.forEach(f=>{const e=f.e,t=TE(e),ds='Nómina '+MESESL[m-1].toLowerCase()+' '+y;
-    add('nom',fin,'sueldos',e,t,ds,f.basico,0);add('nom',fin,'extras',e,t,ds,f.extras,0);add('nom',fin,'com',e,t,ds,f.com,0);add('nom',fin,'incap',e,t,ds,f.incap,0);add('nom',fin,'aux',e,t,ds,f.aux,0);add('nom',fin,'nsal',e,t,ds,f.nsal,0);
+    add('nom',fin,'sueldos',e,t,ds,f.basico,0);add('nom',fin,'extras',e,t,ds,f.extras,0);add('nom',fin,'com',e,t,ds,f.com,0);add('nom',fin,'incap',e,t,ds,f.incap,0);add('nom',fin,'aux',e,t,ds,f.aux,0);if(m===1)add('nom',fin,'pInt',e,t,'Pago intereses sobre cesantías '+(y-1),f.nsal,0);else add('nom',fin,'nsal',e,t,ds,f.nsal,0);
     add('nom',fin,'pVac',e,t,'Vacaciones disfrutadas',f.vacP,0);
     add('nom',fin,'eps',e,TN(e.eps),'Salud empleado '+(e.nombre||''),0,f.salud);add('nom',fin,'afp',e,TN(e.afp),'Pensión empleado '+(e.nombre||''),0,f.pension+f.fsp);
     add('nom',fin,'ret',e,t,'Retención en la fuente',0,f.ret);add('nom',fin,'pre',e,t,'Descuento préstamo',0,f.pre);add('nom',fin,'ant',e,t,'Descuento anticipo',0,f.ant);add('nom',fin,'emb',e,t,'Embargo',0,f.emb);add('nom',fin,'otr',e,t,'Otras deducciones',0,f.otr);

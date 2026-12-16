@@ -4916,6 +4916,34 @@ async function pdfPazSalvo(e,PL){
   t(152,178,e.nombre,fit(e.nombre,215));t(456,178,fCorta(e.ingreso||''));t(182,199,cedula(e.doc));t(446,199,fCorta(e.retiro||''));t(102,220,e.cargo,fit(e.cargo,265));t(448,220,e.motivoRetiro||'',fit(e.motivoRetiro,95));t(96,241,e.sede||'',fit(e.sede,270));
   return new Blob([await doc.save()],{type:'application/pdf'});
 }
+/* ===================== formatos en hoja membreteada de cada empresa ===================== */
+async function pdfMembrete(doc){const cm=v=>v*72/2.54;let d=disenoDe('cert');if(!(d&&d.tipo==='img'))d=MODO==='escalautos'&&MEMB_ESC?{data:MEMB_ESC,mt:3.4,mb:3.6,mi:2.8}:await membreteAuto().catch(()=>null);if(!d||!d.data)return null;
+  const m=String(d.data).match(/^data:image\/(png|jpe?g);base64,(.*)$/);if(!m)return null;let im;try{im=m[1]==='png'?await doc.embedPng(fromB64(m[2])):await doc.embedJpg(fromB64(m[2]))}catch(e){return null}
+  return {im,top:792-cm(+d.mt||3.6),bot:cm(+d.mb||4.6),izq:cm(+d.mi||3),der:d.auto?cm(1.6):cm(+d.mi||3)}}
+const firmaNombre=()=>{const c=S.config;return {n:(c.firmante||c.repLegal||'').toUpperCase(),cg:c.cargoFirmante||(c.repLegal?'Representante legal':'Talento humano')}};
+async function wordPazSalvo(e){FONT_ACT=fuenteDe('ctr');try{const c=S.config,o={sz:20},H={fill:DS(),b:true,sz:19},T={fill:DC(),color:'FFFFFF',b:true,sz:19},F=firmaNombre();
+  let b=wP(wR('PAZ Y SALVO DE RETIRO',{b:true,sz:26}),{jc:'center',after:40})+wP(wR(`${(c.empresa||'').toUpperCase()} · NIT ${c.nit||''}`,{sz:18,color:'555B66'}),{jc:'center',after:200});
+  b+=wTbl([[{t:'Trabajador',...H},{t:e.nombre||'',b:true,span:3}],[{t:'C.C.',...H},cedula(e.doc||''),{t:'Cargo',...H},e.cargo||''],[{t:'Área / sede',...H},e.sede||'',{t:'Motivo del retiro',...H},e.motivoRetiro||''],[{t:'Fecha de ingreso',...H},fCorta(e.ingreso||''),{t:'Fecha de retiro',...H},fCorta(e.retiro||'')]],[1900,2519,1900,2519])+wP('',{after:160});
+  b+=wP(wR('Las siguientes áreas certifican que el trabajador entregó los elementos, documentos y pendientes a su cargo:',o),{jc:'both',after:120});
+  const A=[['Jefe inmediato','Entrega del cargo, funciones, informes y pendientes'],['Sistemas / tecnología','Equipo de cómputo, celular, SIM, correo, claves y accesos'],['Almacén / dotación','Dotación, uniformes, herramientas, llaves y carné'],['Contabilidad / tesorería','Préstamos, anticipos, caja menor y cuentas por cobrar'],['Talento humano','Documentos, examen de egreso y entrega de carné'],['Otro','']];
+  b+=wTbl([[{t:'ÁREA',...T},{t:'ELEMENTOS O PENDIENTES',...T},{t:'¿A PAZ Y SALVO?',...T,jc:'center'},{t:'NOMBRE Y FIRMA DEL RESPONSABLE',...T}],...A.map(([a,d])=>[{t:a,b:true,sz:19},{t:d,sz:18},{t:'SÍ ☐   NO ☐',jc:'center',sz:18},{t:' ',sz:18}])],[1900,3000,1500,2438])+wP('',{after:120});
+  b+=wP(wR('Valores pendientes que el trabajador autoriza descontar de su liquidación: $ ____________________  Concepto: ________________________________',o),{after:160});
+  b+=wP(wR('Con la firma del presente documento, las partes certifican que el trabajador se encuentra a paz y salvo con las áreas relacionadas, salvo los valores pendientes aquí anotados.',o),{jc:'both',after:200});
+  b+=wP(wR(`${c.ciudad||'Bogotá'}, ${fechaLarga(todayCO())}`,o),{after:560});
+  b+=wTbl([[{t:'______________________________'},{t:'______________________________'}],[{t:(e.nombre||'').toUpperCase(),b:true},{t:F.n||(c.empresa||'').toUpperCase(),b:true}],['C.C. '+cedula(e.doc||''),F.n?F.cg:'NIT '+(c.nit||'')],['Trabajador',(c.empresa||'').toUpperCase()]].map(r=>r.map(x=>typeof x==='object'?{...x,sz:19}:{t:x,sz:19})),[4419,4419],{noBorder:true});
+  await generarDocx(b,'Paz y salvo',`PAZ Y SALVO ${nomLimpio(e.nombre)}.docx`,'ctr')}finally{FONT_ACT=null}}
+async function wordAutDesc(e,items){FONT_ACT=fuenteDe('ctr');try{const c=S.config,o={sz:21},T={fill:DC(),color:'FFFFFF',b:true,sz:19};
+  const L=(items||[]).filter(x=>+x.v>0),tot=L.reduce((a,x)=>a+(+x.v||0),0),fem=typeof femDe==='function'&&femDe(e);
+  let b=wP(wR('AUTORIZACIÓN DE DESCUENTO',{b:true,sz:26}),{jc:'center',after:40})+wP(wR(`${(c.empresa||'').toUpperCase()} · NIT ${c.nit||''}`,{sz:18,color:'555B66'}),{jc:'center',after:240});
+  b+=wP(wR(`${c.ciudad||'Bogotá'}, ${fechaLarga(todayCO())}`,o),{after:240});
+  b+=wP(wR(`Yo, `,o)+wR((e.nombre||'').toUpperCase(),{...o,b:true})+wR(`, ${fem?'identificada':'identificado'} con la cédula de ciudadanía No. ${cedula(e.doc||'')}, en mi calidad de ${fem?'trabajadora':'trabajador'} de ${(c.empresa||'').toUpperCase()}, NIT ${c.nit||''}, en el cargo de ${e.cargo||'__________'}, de manera libre, voluntaria, previa y expresa, conforme a los artículos 59 numeral 1 y 149 del Código Sustantivo del Trabajo, autorizo a la empresa para descontar de mi salario, prestaciones sociales, vacaciones, bonificaciones o de la liquidación final de mi contrato de trabajo, los siguientes valores:`,o),{jc:'both',after:200,line:276});
+  const filas=L.length?L.map(x=>[{t:(DESC_TIPOS&&DESC_TIPOS[x.t])||x.t||'',sz:19},{t:x.c||'',sz:19},{t:money(+x.v),jc:'right',sz:19},{t:'1',jc:'center',sz:19}]):[1,2,3].map(()=>[{t:' ',sz:19},{t:' ',sz:19},{t:'$',sz:19},{t:' ',sz:19}]);
+  b+=wTbl([[{t:'CONCEPTO',...T},{t:'DETALLE',...T},{t:'VALOR',...T,jc:'right'},{t:'N.º DE CUOTAS',...T,jc:'center'}],...filas,[{t:'TOTAL',b:true,span:2,sz:19},{t:L.length?money(tot):'$',b:true,jc:'right',sz:19},{t:' ',sz:19}]],[2400,3238,1800,1400])+wP('',{after:160});
+  if(L.length)b+=wP(wR('Son: '+numLetras(Math.round(tot))+' M/CTE.',{...o,b:true}),{after:200});
+  b+=wP(wR('Declaro que conozco y acepto el origen de los valores relacionados. En caso de terminación del contrato de trabajo antes de completar el pago, autorizo que el saldo pendiente se descuente en su totalidad de mi liquidación final de prestaciones sociales.',o),{jc:'both',after:160,line:276});
+  b+=wP(wR('Los descuentos se harán sin afectar el salario mínimo legal y la parte inembargable del salario, salvo en la liquidación final, conforme a la ley.',o),{jc:'both',after:600,line:276});
+  b+=wTbl([[{t:'______________________________'},{t:' '}],[{t:(e.nombre||'').toUpperCase(),b:true},{t:' '}],['C.C. '+cedula(e.doc||''),' '],[fem?'Trabajadora':'Trabajador','Huella']].map(r=>r.map(x=>typeof x==='object'?{...x,sz:19}:{t:x,sz:19})),[5200,3638],{noBorder:true});
+  await generarDocx(b,'Autorización de descuento',`AUTORIZACION DESCUENTO ${nomLimpio(e.nombre)}.docx`,'ctr')}finally{FONT_ACT=null}}
 function panelDocsRet(e){
   const R=retDocsDe(e),c=S.config,ca=cesAplica(e),adj=k=>R[k+'File'];
   const fila=(k,tit,acc,nota='')=>`<tr><td><label class="chk" style="margin:0"><input type="checkbox" data-rdenv="${k}" ${R[k]?'checked':''} ${PERM.write?'':'disabled'}> ${tit}</label>${nota?`<div class="status" style="white-space:normal">${nota}</div>`:''}</td><td style="white-space:nowrap">${acc}</td><td class="status">${R[k]?'Enviado '+fCorta(R[k]):''}</td></tr>`;
@@ -4934,8 +4962,9 @@ function panelDocsRet(e){
     ${fila('liq','2. Liquidación',b('liq','PDF',1)+b('liqW','Word'),'Con los valores de la liquidación guardada o, si no la ha guardado, la que propone la app.')}
     ${fila('cert','3. Certificación laboral',b('cert','Word',1),'Indica que laboró hasta la fecha de retiro.')}
     ${fila('ces','4. Autorización de retiro de cesantías',b('ces','PDF',ca.ok)+b('cesW','Word'),ca.txt)}
-    ${fila('pys','5. Paz y salvo',(PYS_TPL.length>100?b('pys','Formato con datos'):'')+up('pys'),'Descargue el formato, hágalo diligenciar y adjúntelo firmado.')}
+    ${fila('pys','5. Paz y salvo',(PYS_TPL.length>100?b('pys','Formato con datos'):b('pysW','Formato con datos (Word)'))+up('pys'),'Descargue el formato, hágalo diligenciar y adjúntelo firmado.')}
     ${fila('apo','6. Certificación de aportes (últimos 3 meses)',up('apo'),'Se descarga del operador de la planilla (PILA) y se adjunta aquí.')}
+    ${fila('aut','7. Autorización de descuento',b('autW','Word',1)+up('aut'),'Para préstamos, anticipos, dotación no devuelta u otros valores. Sale con los descuentos de la liquidación; si no hay, con espacios para llenar a mano.')}
    </tbody></table></div>
    <div class="bar" style="margin-top:10px"><span class="grow note">Descarga en un solo archivo comprimido todos los documentos listos y los adjuntos.</span><button class="primary" id="rdZip">Descargar todos (.zip)</button></div></details>`;
 }
@@ -4955,6 +4984,8 @@ function bindDocsRet(e){
     if(k==='liq'||k==='liqW'){const {F,L}=liqDe(e);return k==='liq'?await pdfLiq(e,F,L):await wordLiq(e,F,L)}
     if(k==='cert'){const F=certF(e.id);F.estado='retirado';F.retiro=e.retiro||F.retiro;F.fecha=R.fecha||todayCO();return await wordCert(F)}
     if(k==='pys')return await guardarArchivo(nomLimpio(e.nombre)+'.pdf',await pdfPazSalvo(e));
+    if(k==='pysW')return await wordPazSalvo(e);
+    if(k==='autW'){const F=(LQ.eid===e.id&&LQ.f)?LQ.f:liqF(e.id);return await wordAutDesc(e,(F.descs||[]).concat(+F.desc>0?[{t:'otro',c:F.descC||'',v:+F.desc}]:[]))}
   }catch(er){console.error(er);toast(/pdf/i.test(String(er))||!window.PDFLib?'No se pudo cargar el generador de PDF. Revise la conexión a internet.':'No se pudo generar: '+(er&&er.message||er))}};
   document.querySelectorAll('[data-rdg]').forEach(bt=>bt.onclick=()=>gen(bt.dataset.rdg));
   document.querySelectorAll('[data-rdup]').forEach(inp=>inp.onchange=()=>{const f=inp.files[0];if(!f)return;if(f.size>4e6){toast('El archivo es muy grande (máximo 4 MB)');return}
@@ -4966,7 +4997,7 @@ function bindDocsRet(e){
     try{window.guardarArchivo=async(nm,blob)=>{zip.file(nm,blob);n++;return true};
       for(const k of ['acep','liq','cert',...(cesAplica(e).ok?['ces']:[])])await gen(k);
       for(const k of ['pys','apo']){const a=R[k+'File'];if(a){try{zip.file(a.n,await rdLeer(e,k));n++}catch(x){}}}
-      if(!R.pysFile&&PYS_TPL.length>100)await gen('pys');
+      if(!R.pysFile)await gen(PYS_TPL.length>100?'pys':'pysW');
     }finally{window.guardarArchivo=orig;b.disabled=false;b.textContent='Descargar todos (.zip)'}
     if(!n){toast('No se generó ningún documento');return}
     await guardarArchivo(nomLimpio(e.nombre)+'.zip',await zip.generateAsync({type:'blob'}));
@@ -6416,12 +6447,13 @@ async function wordEval(x){const e=S.emps[x.empId]||{},c=S.config,r=evRes(x);
   b+=wP('',{after:500})+wTbl([[{t:'______________________________'},{t:'______________________________'}],[{t:x.evaluador||'Evaluador',b:true},{t:e.nombre||'',b:true}],[{t:'Evaluador'},{t:'Trabajador evaluado'}]],[4419,4419],{noBorder:true});
   await docTH(b,'Evaluación de desempeño',`EVALUACION_DESEMPENO_${slug(e.nombre||'')}_${x.per}.docx`)}
 async function pdfEval(x){const PL=await cargarPdfLib(),{PDFDocument,StandardFonts,rgb}=PL,doc=await PDFDocument.create(),FN=await doc.embedFont(StandardFonts.Helvetica),FB=await doc.embedFont(StandardFonts.HelveticaBold),e=S.emps[x.empId]||{},c=S.config,r=evRes(x);
-  let pg=doc.addPage([612,792]);const M=50,TW=512;let y=742;const NEG=rgb(.1,.12,.16),GR=rgb(.4,.43,.5),nueva=h=>{if(y-h<60){pg=doc.addPage([612,792]);y=742}};
+  const MB=await pdfMembrete(doc),pag=()=>{const p=doc.addPage([612,792]);if(MB)p.drawImage(MB.im,{x:0,y:0,width:612,height:792});return p},Y0=MB?MB.top:742,YB=MB?MB.bot+8:60;
+  let pg=pag();const M=MB?MB.izq:50,TW=MB?612-MB.izq-MB.der:512,ks=TW/512;let y=Y0;const NEG=rgb(.1,.12,.16),GR=rgb(.4,.43,.5),nueva=h=>{if(y-h<YB){pg=pag();y=Y0}};
   const wrapT=(t,F,sz,w)=>{const out=[];feTxtPdf(t).split('\n').forEach(par=>{let l='';par.split(/\s+/).forEach(wd=>{const p=l?l+' '+wd:wd;if(F.widthOfTextAtSize(p,sz)>w&&l){out.push(l);l=wd}else l=p});out.push(l)});return out};
   const P=(t,o={})=>{const sz=o.sz||10,F=o.b?FB:FN;wrapT(t,F,sz,TW).forEach(l=>{nueva(sz*1.4);y-=sz*1.4;pg.drawText(l,{x:M+(o.c?(TW-F.widthOfTextAtSize(l,sz))/2:0),y,size:sz,font:F,color:o.col||NEG})});y-=o.gap??4};
   P((c.empresa||'').toUpperCase()+' · NIT '+(c.nit||''),{c:true,col:GR,sz:9});P('EVALUACIÓN DE DESEMPEÑO · PERIODO '+x.per,{b:true,sz:14,c:true,gap:12});
   [['Trabajador',e.nombre],['Documento','C.C. '+cedula(e.doc||'')],['Cargo / sede',[e.cargo,e.sede].filter(Boolean).join(' · ')],['Evaluador',x.evaluador||''],['Fecha',fechaTxt(x.fecha)]].forEach(([k,v])=>{y-=13;pg.drawText(feTxtPdf(k+':'),{x:M,y,size:10,font:FB,color:NEG});pg.drawText(feTxtPdf(v||''),{x:M+110,y,size:10,font:FN,color:NEG})});y-=12;
-  const cols=[110,260,50,92],hdr=['Grupo','Competencia','Peso','Calificación'];const fila=(cells,b,fill)=>{const sz=9,ls=cells.map((t,i)=>wrapT(t,b?FB:FN,sz,cols[i]-8)),hh=Math.max(...ls.map(l=>l.length))*sz*1.25+6;nueva(hh);let x0=M;cells.forEach((t,i)=>{pg.drawRectangle({x:x0,y:y-hh,width:cols[i],height:hh,borderColor:rgb(.72,.74,.78),borderWidth:.5,color:fill});ls[i].forEach((l,j)=>pg.drawText(l,{x:x0+4,y:y-4-sz*(j+1)*1.2+2,size:sz,font:b?FB:FN,color:NEG}));x0+=cols[i]});y-=hh};
+  const cols=[110,260,50,92].map(v=>v*ks),hdr=['Grupo','Competencia','Peso','Calificación'];const fila=(cells,b,fill)=>{const sz=9,ls=cells.map((t,i)=>wrapT(t,b?FB:FN,sz,cols[i]-8)),hh=Math.max(...ls.map(l=>l.length))*sz*1.25+6;nueva(hh);let x0=M;cells.forEach((t,i)=>{pg.drawRectangle({x:x0,y:y-hh,width:cols[i],height:hh,borderColor:rgb(.72,.74,.78),borderWidth:.5,color:fill});ls[i].forEach((l,j)=>pg.drawText(l,{x:x0+4,y:y-4-sz*(j+1)*1.2+2,size:sz,font:b?FB:FN,color:NEG}));x0+=cols[i]});y-=hh};
   fila(hdr,true,rgb(.85,.87,.9));x.comps.forEach(c2=>fila([c2.g,c2.n,String(c2.peso??1),c2.cal?`${c2.cal} · ${EV_ESC[c2.cal-1][1]}`:'—'],false));y-=10;
   P(`RESULTADO: ${r==null?'—':String(r).replace('.',',')+' %'} · NIVEL: ${evNivel(r).toUpperCase()}`,{b:true,sz:11,gap:8});
   [['Fortalezas','fortalezas'],['Aspectos por mejorar','mejoras'],['Plan de mejoramiento y capacitación','plan'],['Comentarios del trabajador','comentEmp']].forEach(([t,k])=>{P(t+':',{b:true,gap:1});P(x[k]||'—',{gap:8})});
@@ -7348,9 +7380,10 @@ function portalHor(id){ // semanas de horario del empleado para el portal: la an
   return out}
 function portalDesp(id){return Object.entries(S.cierres||{}).filter(([k,c])=>(c.filas||[]).some(f=>f.e&&f.e.id===id)).sort((a,b)=>a[0]<b[0]?1:-1).slice(0,30).map(([k,c])=>({k,row:c.filas.find(f=>f.e.id===id)}))}
 function portalCfg(){const c=S.config,o={};Object.keys(c).forEach(k=>{if(!/^(banco|cta|sello$|pila|festivos|nube)/i.test(k))o[k]=c[k]});
-  return {cfg:o,logo:logoDoc()||'',sello:c.sello||SELLO_DEF||'',firma:(c.empresa||'').toUpperCase(),docs:ptDocs().filter(d=>d.sub).map(d=>({id:d.id,t:d.t,tipo:d.tipo,fecha:d.fecha||''})),links:ptLinks().filter(l=>l.on!==false).map(l=>({t:l.t,url:l.url,hasta:l.hasta||'',d:l.d||''}))}}
+  const mb=(()=>{const d=disenoDe('cert');if(d&&d.tipo==='img')return d.data;if(MODO==='escalautos'&&MEMB_ESC)return MEMB_ESC;return MEMB_AUTO.k===membKey()&&MEMB_AUTO.d?MEMB_AUTO.d.data:''})();
+  return {cfg:o,memb:mb,logo:logoDoc()||'',sello:c.sello||SELLO_DEF||'',firma:(c.empresa||'').toUpperCase(),docs:ptDocs().filter(d=>d.sub).map(d=>({id:d.id,t:d.t,tipo:d.tipo,fecha:d.fecha||''})),links:ptLinks().filter(l=>l.on!==false).map(l=>({t:l.t,url:l.url,hasta:l.hasta||'',d:l.d||''}))}}
 async function portalBorrarClave(ids){const P=ptD();P.borrar=P.borrar||[];for(const id of ids){const e=S.emps[id];if(!P.emp[id])continue;if(e&&e.doc){try{P.borrar.push(await pbN(e.doc))}catch(x){}}delete P.emp[id];try{bitacora('Eliminó la clave del portal de '+((e&&e.nombre)||id))}catch(x){}}saveLocal();await portalPublicar(true);toast(ids.length===1?'Clave eliminada: esa persona ya no puede entrar al portal':`${ids.length} claves eliminadas del portal`)}
-async function portalPublicar(silencio){if(!NUBE.url){if(!silencio)toast('Primero conecte la nube en Parámetros');return}const P=ptD();const ids=Object.keys(P.emp).filter(id=>S.emps[id]&&S.emps[id].doc);if(!ids.length&&!(P.borrar||[]).length){if(!silencio)toast('Cree primero las claves de los empleados');return}
+async function portalPublicar(silencio){try{await membreteAuto()}catch(e){}if(!NUBE.url){if(!silencio)toast('Primero conecte la nube en Parámetros');return}const P=ptD();const ids=Object.keys(P.emp).filter(id=>S.emps[id]&&S.emps[id].doc);if(!ids.length&&!(P.borrar||[]).length){if(!silencio)toast('Cree primero las claves de los empleados');return}
   if(!P.ck)P.ck=toB64(crypto.getRandomValues(new Uint8Array(32)));const CK=await aesKey(fromB64(P.ck));try{await ptSincDocs()}catch(e){}
   const com=await aesEnc(CK,encT(JSON.stringify(portalCfg())));const recs={},reset=[...(P.borrar||[])],nb=(P.borrar||[]).length;
   for(const id of ids){const e=S.emps[id],pe=P.emp[id],n=await pbN(e.doc),EK=await aesKey(fromB64(pe.ek));
@@ -7410,8 +7443,9 @@ function bindPtSols(){document.querySelectorAll('[data-ptc]').forEach(b=>b.oncli
 async function pdfCertSello(F,C){const PL=await cargarPdfLib();const {PDFDocument,StandardFonts,rgb}=PL;const doc=await PDFDocument.create(),pg=doc.addPage([612,792]);
   const fR=await doc.embedFont(StandardFonts.Helvetica),fB=await doc.embedFont(StandardFonts.HelveticaBold);const ink=rgb(.1,.1,.12),gris=rgb(.38,.4,.45);
   const img=async d=>{const m=String(d||'').match(/^data:image\/(png|jpe?g);base64,(.*)$/);if(!m)return null;const b=fromB64(m[2]);return m[1]==='png'?doc.embedPng(b):doc.embedJpg(b)};
-  const L=72,R=540,W=R-L;let y=740;const lg=await img(C.logo);if(lg){const s=Math.min(150/lg.width,52/lg.height);pg.drawImage(lg,{x:L,y:y-lg.height*s+10,width:lg.width*s,height:lg.height*s})}
-  const cfg=C.cfg||{},emp=(cfg.empresa||'').toUpperCase();pg.drawText(emp,{x:R-fB.widthOfTextAtSize(emp,10),y:y,size:10,font:fB,color:ink});const nit='NIT '+(cfg.nit||'');pg.drawText(nit,{x:R-fR.widthOfTextAtSize(nit,9),y:y-13,size:9,font:fR,color:gris});
+  const MBI=C.memb?await img(C.memb).catch(()=>null):null,cmx=v=>v*72/2.54;if(MBI)pg.drawImage(MBI,{x:0,y:0,width:612,height:792});
+  const L=MBI?cmx(3):72,R=MBI?612-cmx(1.8):540,W=R-L;let y=MBI?792-cmx(3.6)+60:740;const lg=MBI?null:await img(C.logo);if(lg){const s=Math.min(150/lg.width,52/lg.height);pg.drawImage(lg,{x:L,y:y-lg.height*s+10,width:lg.width*s,height:lg.height*s})}
+  const cfg=C.cfg||{},emp=(cfg.empresa||'').toUpperCase();if(!MBI){pg.drawText(emp,{x:R-fB.widthOfTextAtSize(emp,10),y:y,size:10,font:fB,color:ink});const nit='NIT '+(cfg.nit||'');pg.drawText(nit,{x:R-fR.widthOfTextAtSize(nit,9),y:y-13,size:9,font:fR,color:gris})}
   y-=70;const cen=(t,f,s)=>{pg.drawText(t,{x:(612-f.widthOfTextAtSize(t,s))/2,y,size:s,font:f,color:ink});y-=s+6};
   cen(emp,fB,12);cen('NIT '+(cfg.nit||''),fR,10);y-=14;cen('CERTIFICA:',fB,12);y-=12;
   const par=(t,o={})=>{const f=o.b?fB:fR,s=11,words=String(t).split(/\s+/);let line=[];const out=[];for(const w of words){const tt=[...line,w].join(' ');if(f.widthOfTextAtSize(tt,s)>W-(o.ind||0)&&line.length){out.push(line);line=[w]}else line.push(w)}if(line.length)out.push(line);
@@ -7934,6 +7968,10 @@ function migSST(){ // datos de SST de Escalautos según la autoevaluación 2025 
   S.config.migSST1=true;return true}
 function migSST2(){if(MODO==='general'||!S.sst||!S.sst.gen||S.config.migSST2)return false;const g=S.sst.gen;if(/carolina lozano/i.test(g.resp||'')){delete g.resp;delete g.respDoc;delete g.respCargo;delete g.respLic}if(/asesoriasyauditoriassgsst/i.test(g.respCorreo||''))delete g.respCorreo;S.config.migSST2=true;return true}
 function migrar(){
+  { // Inversiones Gaitán Hernández (Farmaser) y Productores JS quedan en Soacha: las cartas decían Bogotá por el valor inicial
+    const fix=cfg=>{if(!cfg||cfg.migCiu1)return false;const n=String(cfg.nit||'').replace(/\D/g,'');if(/^(901182851|901857978)/.test(n)&&(!cfg.ciudad||/^bogot/i.test(nrm(cfg.ciudad))))cfg.ciudad='Soacha';cfg.migCiu1=true;return true};
+    if(MODO!=='general'){if(S&&S.config&&fix(S.config))saveLocal()}
+    else if(DATA&&DATA.empresas){sync();let ch=false;Object.values(DATA.empresas).forEach(em=>{if(fix(em.config))ch=true});if(ch){if(DATA.actual&&DATA.empresas[DATA.actual])cargarDatos(DATA.empresas[DATA.actual]);saveLocal()}}}
   if(MODO==='general'&&DATA&&DATA.empresas&&!DATA.mig8){sync();Object.entries(DATA.empresas).forEach(([id,em])=>{if(/^901594919/.test(String((em.config||{}).nit||'').replace(/\D/g,''))){DATA.ocultas=DATA.ocultas||{};DATA.ocultas[id]=em;delete DATA.empresas[id];if(DATA.actual===id)DATA.actual=null}});DATA.mig8=true;saveLocal()}
   if(MODO==='general'&&DATA&&DATA.empresas&&!DATA.mig9){sync();Object.entries(DATA.empresas).forEach(([id,em])=>{if(/^901182851/.test(String((em.config||{}).nit||'').replace(/\D/g,''))){DATA.ocultas=DATA.ocultas||{};DATA.ocultas[id]=em;delete DATA.empresas[id];if(DATA.actual===id)DATA.actual=null}});DATA.mig9=true;saveLocal()} // Farmaser también lleva su nómina aparte // Escalautos lleva su nómina aparte: no va en la app de SER SAS
   if(MODO!=='general'){if(datosEmpresa(S.config))saveLocal()}else if(DATA&&DATA.empresas){sync();let ch=false;Object.values(DATA.empresas).forEach(em=>{if(datosEmpresa(em.config))ch=true});if(ch){if(DATA.actual&&DATA.empresas[DATA.actual])cargarDatos(DATA.empresas[DATA.actual]);saveLocal()}}
@@ -8117,7 +8155,7 @@ function renderPicker(){
   L.forEach(([id,e])=>{const n=Object.values(e.emps||{}).filter(x=>x.activo!==false).length;h+=`<div class="panel ecard"><button class="ghost" data-eid="${esc(id)}" style="text-align:left;padding:0;display:flex;gap:12px;align-items:center;border:0">${e.config.logo?`<img src="${e.config.logo}" alt="" style="height:40px;max-width:90px;object-fit:contain;background:#fff;border-radius:4px">`:''}<span><b>${esc(e.config.empresa)}</b><br><span class="status">NIT ${esc(e.config.nit||'—')} · ${n} empleado${n===1?'':'s'}</span>${(DATA.vinc||{})[id]?`<br><span class="pill good" title="Lo que cambie aquí también queda en la app propia de la empresa, y al revés">Vinculada con su app</span>${(VINC.st[id]||{}).err?` <span class="pill bad" title="${esc(VINC.st[id].err)}">Sin conexión</span>`:''}`:''}</span></button>
     ${UI.delEmp===id?`<span class="confirm">¿Eliminar la empresa y todos sus datos? <button class="danger" data-edelok="${esc(id)}">Sí, eliminar</button><button class="ghost" data-edelno="1">No</button></span>`:`<button class="ghost danger" data-edel="${esc(id)}" style="align-self:flex-start;padding:2px 6px;font-size:.78rem">Eliminar</button>`}</div>`});
   if(!L.length)h+=`<div class="panel empty" style="grid-column:1/-1"><b>Todavía no hay empresas</b>Cree la primera con el formulario de abajo.</div>`;
-  h+=`</div><div class="section"><h2 style="margin-bottom:10px">Nueva empresa</h2><form class="panel grid-form" id="fNE"><label class="f">Razón social<input id="neN" required></label><label class="f">NIT<input id="neNit"></label>
+  h+=`</div><div class="section"><h2 style="margin-bottom:10px">Nueva empresa</h2><form class="panel grid-form" id="fNE"><label class="f">Razón social<input id="neN" required></label><label class="f">NIT<input id="neNit"></label><label class="f">Ciudad<input id="neCiu" placeholder="Ej.: Soacha"></label>
     <label class="f">Nómina<select id="neT"><option value="blanco">Configuración estándar</option><option value="escalautos">Dominical pagado con hora completa + recargo</option></select></label>
     <div style="align-self:end"><button class="primary" type="submit">Crear empresa</button></div></form>
     <p class="note">Cada empresa guarda sus propios empleados, novedades, nóminas mensuales o quincenales, liquidaciones, certificados y logo.</p></div>
@@ -8141,7 +8179,7 @@ function renderPicker(){
     sync();const nit=String(j.nit||'').replace(/\D/g,''),ya=nit&&Object.keys(DATA.empresas).find(k=>!DATA.vinc[k]&&String(DATA.empresas[k].config.nit||'').replace(/\D/g,'')===nit);if(ya&&!confirm(`Ya existe ${DATA.empresas[ya].config.empresa} en esta lista (mismo NIT). Se agregará la versión vinculada como otra empresa; la que ya existe no se modifica. ¿Continuar?`))return;
     const id='v'+Date.now().toString(36);DATA.vinc[id]={u:j.u,w:j.w,k:j.k,n:j.n,nit:j.nit,desde:todayCO(),nuevo:true};DATA.empresas[id]={config:{...structuredClone(DEF_CONFIG),empresa:j.n||'Empresa vinculada',nit:j.nit||''},emps:{},cuentas:{},nov:{},liq:{}};
     vk.disabled=true;vk.textContent='Trayendo los datos…';try{await vincSync(id,{inicial:true});saveLocal();toast(`${DATA.empresas[id].config.empresa} quedó vinculada`)}catch(e){delete DATA.vinc[id];delete DATA.empresas[id];toast('No se pudo vincular: '+(e&&e.message||e))}renderPicker()}}
-  $('#fNE').onsubmit=ev=>{ev.preventDefault();const n=$('#neN').value.trim();if(!n)return;const cfg=PLANT[$('#neT').value]();cfg.empresa=n;cfg.nit=$('#neNit').value.trim();cfg.logo='';
+  $('#fNE').onsubmit=ev=>{ev.preventDefault();const n=$('#neN').value.trim();if(!n)return;const cfg=PLANT[$('#neT').value]();cfg.empresa=n;cfg.nit=$('#neNit').value.trim();cfg.logo='';{const cu=($('#neCiu')||{}).value;if(cu&&cu.trim())cfg.ciudad=cu.trim()}cfg.migCiu1=true;
     const id='e'+Date.now().toString(36);sync();DATA.empresas[id]={config:cfg,emps:{},cuentas:{},nov:{},liq:{}};DATA.actual=id;cargarDatos(DATA.empresas[id]);saveLocal();UI.tab='empleados';saveUI();$('#picker').hidden=true;$('#app').hidden=false;render();toast('Empresa creada. Agregue o importe sus empleados.')};
   if(!esAdmin()){[$('#fNE'),$('#pkBk')].forEach(x=>{const sc=x&&x.closest('.section');if(sc)sc.remove()});document.querySelectorAll('[data-edel]').forEach(x=>x.remove())}
   $('#picker').insertAdjacentHTML('beforeend','<p class="credito">Creado por Evelyn Gallego</p>');

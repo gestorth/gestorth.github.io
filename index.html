@@ -5060,7 +5060,7 @@ function renderLiq(){
       <p class="status">${esc(S.config.ciudad||'Bogotá')}, ${fechaLarga(todayCO())}</p></article>`;
   }
   const hist=Object.values(S.liq||{}).sort((a,b)=>a.retiro<b.retiro?1:-1);
-  h+=`<div class="section"><h2 style="margin-bottom:10px">Liquidaciones guardadas</h2>${hist.length?`<div class="panel scroll"><table><thead><tr><th>Trabajador</th><th>Retiro</th><th>Causa</th><th class="n">Neto</th><th></th></tr></thead><tbody>${hist.map(l=>`<tr><td>${esc(l.nombre)}${l.pdf?' <span class="pill" title="Liquidación registrada desde el PDF firmado">PDF firmado</span>':''}</td><td>${fCorta(l.retiro)}</td><td>${esc(l.pdf&&l.pdf.causa?l.pdf.causa.charAt(0)+l.pdf.causa.slice(1).toLowerCase():(MOTIVOS[l.f.motivo]||''))}</td><td class="n">${money(l.neto)}</td><td><button class="ghost free" data-lqv="${esc(l.id)}">Abrir</button></td></tr>`).join('')}</tbody></table></div>`:'<div class="panel empty"><b>Aún no hay liquidaciones guardadas</b></div>'}</div>`;
+  h+=`<div class="section"><h2 style="margin-bottom:10px">Liquidaciones guardadas</h2>${hist.length?`<div class="panel scroll"><table><thead><tr><th>Trabajador</th><th>Retiro</th><th>Causa</th><th class="n">Neto</th><th></th></tr></thead><tbody>${hist.map(l=>`<tr><td>${esc(l.nombre)}${l.pdf?' <span class="pill" title="Liquidación registrada desde el PDF firmado">PDF firmado</span>':''}</td><td>${fCorta(l.retiro)}</td><td>${esc(l.pdf&&l.pdf.causa?l.pdf.causa.charAt(0)+l.pdf.causa.slice(1).toLowerCase():(MOTIVOS[l.f.motivo]||''))}</td><td class="n">${money(l.neto)}</td><td style="white-space:nowrap"><button class="ghost free" data-lqv="${esc(l.id)}">Abrir</button>${PERM.write?(UI.lqDel===l.id?` <span class="confirm">¿Eliminar esta liquidación? <button class="danger free" data-lqdok="${esc(l.id)}">Sí, eliminar</button><button class="ghost free" data-lqdno="1">No</button></span>`:` <button class="ghost free danger" data-lqd="${esc(l.id)}">Eliminar</button>`):''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="panel empty"><b>Aún no hay liquidaciones guardadas</b></div>'}</div>`;
   $('#v-liq').innerHTML=h;{const e2=LQ.eid?S.emps[LQ.eid]:null;if(e2)bindDocsRet(e2)}
   $('#lqE').onchange=ev=>abrirLiq(ev.target.value);
   if(e){
@@ -5082,6 +5082,8 @@ function renderLiq(){
       e.retiro=LQ.f.retiro;e.activo=false;e.motivoRetiro=MOTIVOS[LQ.f.motivo];saveLocal();toast('Liquidación guardada y retiro registrado');renderLiq()};
   }
   document.querySelectorAll('[data-lqv]').forEach(b=>b.onclick=()=>{const l=S.liq[b.dataset.lqv];LQ.eid=l.empId;LQ.f={...l.f};renderLiq();scrollTo({top:0})});
+  document.querySelectorAll('[data-lqd]').forEach(b=>b.onclick=()=>{UI.lqDel=b.dataset.lqd;renderLiq()});document.querySelectorAll('[data-lqdno]').forEach(b=>b.onclick=()=>{UI.lqDel=null;renderLiq()});
+  document.querySelectorAll('[data-lqdok]').forEach(b=>b.onclick=()=>{const l=S.liq[b.dataset.lqdok];UI.lqDel=null;if(!l)return renderLiq();try{snapGuardar(JSON.parse(JSON.stringify(payload())),'Antes de eliminar la liquidación de '+l.nombre)}catch(e){}delete S.liq[l.id];bitacora(`Eliminó la liquidación de ${l.nombre} (retiro ${fCorta(l.retiro)})`);saveLocal();renderLiq();toast('Liquidación eliminada. La fecha de retiro del empleado no cambia; corríjala en Empleados si hace falta.')});
   lockUI();
 }
 const DESC_TIPOS={prestamo:'Saldo de préstamo',anticipo:'Anticipo',dano:'Daño o pérdida de bienes',libranza:'Libranza',embargo:'Embargo judicial',dotacion:'Dotación no devuelta',ausencia:'Ausencia no justificada',otro:'Otro descuento'};

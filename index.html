@@ -8073,8 +8073,8 @@ function migrar(){
     const fix=cfg=>{if(!cfg||cfg.migCiu1)return false;const n=String(cfg.nit||'').replace(/\D/g,'');if(/^(901182851|901857978)/.test(n)&&(!cfg.ciudad||/^bogot/i.test(nrm(cfg.ciudad))))cfg.ciudad='Soacha';cfg.migCiu1=true;return true};
     if(MODO!=='general'){if(S&&S.config&&fix(S.config))saveLocal()}
     else if(DATA&&DATA.empresas){sync();let ch=false;Object.values(DATA.empresas).forEach(em=>{if(fix(em.config))ch=true});if(ch){if(DATA.actual&&DATA.empresas[DATA.actual])cargarDatos(DATA.empresas[DATA.actual]);saveLocal()}}}
-  { // Productores JS: colores de su logo (menú azul oscuro, botones verdes); una sola vez, luego se puede cambiar en Parámetros
-    const fix=cfg=>{if(!cfg||cfg.migColJS||!esProdJS(cfg))return false;cfg.colorApp='#1E7A34';cfg.colorNav='#0B1B3F';cfg.migColJS=true;return true};
+  { // Productores JS: colores de su logo (menú azul, botones verdes); una sola vez, luego se puede cambiar en Parámetros
+    const fix=cfg=>{if(!cfg||cfg.migColJS2||!esProdJS(cfg))return false;if(!cfg.migColJS)cfg.colorApp='#1E7A34';if(!cfg.migColJS||/^#0b1b3f$/i.test(cfg.colorNav||''))cfg.colorNav='#2B6CB8';cfg.migColJS=cfg.migColJS2=true;return true};
     if(MODO!=='general'){if(S&&fix(S.config))saveLocal()}
     else if(DATA&&DATA.empresas){sync();let ch=false;Object.values(DATA.empresas).forEach(em=>{if(fix(em.config))ch=true});if(ch){if(DATA.actual&&DATA.empresas[DATA.actual])cargarDatos(DATA.empresas[DATA.actual]);saveLocal()}}}
   { // Productores JS: logo con el NIT correcto (901857978-4); una sola vez, luego se puede cambiar en Parámetros

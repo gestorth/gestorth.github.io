@@ -5274,6 +5274,40 @@ function periodosVac(e,corte){
 }
 function vacNovedadesH(e){let t=0;Object.values(S.nov||{}).forEach(n=>{const x=(n.por||{})[e.id];if(x)t+=nv(x.vacH)});return t}
 function vacRegistradas(e){return (e.vacReg||[]).reduce((a,r)=>a+(+r.dias||0),0)+vacNovedadesH(e)}
+/* comprobante de pago de vacaciones (disfrutadas, pagadas por anticipado o compensadas) */
+function diasPagoVac(r){if(r.nov&&r.nov.length){const t=r.nov.reduce((a,n)=>a+(+n.dias||0),0);if(t)return t}
+  if(r.tipo!=='disfrute'||!r.reint)return Math.round((+r.dias||0)*30/24*100)/100;let f=r.desde,n=0;const ult=addDays(r.reint,-1);while(f<=ult){if(f.slice(8)!=='31')n++;f=addDays(f,1)}return n}
+function vacComprobante(e,r){const c=S.config,v=periodosVac(e),sal=salarioEn(e,{ini:r.desde})||+e.salario||0,vd=sal/30,dias=diasPagoVac(r),val=RDN(vd*dias);
+  const ant=r.ant||(r.nov||[]).some(n=>n.dd),xs=sal/c.smmlv,tf=xs<4?0:xs<16?.01:xs<17?.012:xs<18?.014:xs<19?.016:xs<20?.018:.02;
+  const sa=C100(val*c.salud/100),pe=C100(val*c.pension/100),fs=tf?C100(val*tf):0,ded=sa+pe+fs,neto=val-ded;
+  const pers=(v.asign[r.id]||[]).map(n=>{const p=v.periodos.find(x=>x.n===n);return p?`${fCorta(p.desde)} a ${fCorta(p.hasta)}`:''}).filter(Boolean).join(' y ');
+  const pago=ant&&r.nov&&r.nov[0]?r.nov[0].key:'';const pagoT=pago?(()=>{const [m,t]=pago.split('_');const [y,mm]=m.split('-');const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'][+mm-1];return `nómina ${t==='mensual'?'de '+MES:(t==='q1'?'1.ª quincena de ':'2.ª quincena de ')+MES} de ${y}`})():'';
+  const K='#'+DC(),KS='#'+DS(),lg=logoDoc();
+  const fila=(a,b,cc,d)=>`<tr><td>${a}</td><td class="n">${b}</td><td>${cc}</td><td class="n">${d}</td></tr>`;
+  const devs=[[`Vacaciones ${r.tipo==='compensa'?'compensadas en dinero':'disfrutadas'} (${dias} días × ${money(Math.round(vd))})`,money(val)]],deds=[[`Salud (${c.salud} %)`,money(sa)],[`Pensión (${c.pension} %)`,money(pe)]];if(fs)deds.push([`Fondo de solidaridad pensional (${(tf*100).toLocaleString('es-CO')} %)`,money(fs)]);
+  let filas='';for(let i=0;i<Math.max(devs.length,deds.length);i++)filas+=fila((devs[i]||['',''])[0],(devs[i]||['',''])[1],(deds[i]||['',''])[0],(deds[i]||['',''])[1]);
+  const slip=`<section class="slip"><div class="hd" style="border-bottom:1.5pt solid ${K}">${lg?`<img src="${lg}" alt="">`:'<span></span>'}<div><b>${esc((c.empresa||'').toUpperCase())}</b><span>NIT ${esc(c.nit||'')}</span><em style="color:${K}">COMPROBANTE DE PAGO DE VACACIONES</em></div></div>
+  <p class="per">${r.tipo==='compensa'?'Vacaciones compensadas en dinero':ant?'Vacaciones pagadas por anticipado':'Vacaciones disfrutadas'}${pagoT?' · pagadas en la '+pagoT:''}</p>
+  <table class="inf"><tr><th style="background:${KS}">Empleado</th><td colspan="3">${esc(e.nombre)}</td><th style="background:${KS}">C.C.</th><td>${cedula(e.doc)}</td></tr>
+  <tr><th style="background:${KS}">Cargo</th><td colspan="3">${esc(e.cargo||'')}</td><th style="background:${KS}">Ingreso</th><td>${fCorta(e.ingreso)}</td></tr>
+  <tr><th style="background:${KS}">Salario</th><td>${money(sal)}</td><th style="background:${KS}">Periodo causado</th><td colspan="3">${pers||'—'}</td></tr>
+  ${r.tipo==='disfrute'?`<tr><th style="background:${KS}">Salida</th><td>${fCorta(r.desde)}</td><th style="background:${KS}">Último día</th><td>${fCorta(r.hasta||'')}</td><th style="background:${KS}">Reintegro</th><td>${fCorta(r.reint||'')}</td></tr>`:`<tr><th style="background:${KS}">Fecha del pago</th><td colspan="5">${fCorta(r.desde)}</td></tr>`}
+  <tr><th style="background:${KS}">Días hábiles</th><td>${r.dias}</td><th style="background:${KS}">Días pagados</th><td>${dias}</td><th style="background:${KS}">Valor día</th><td>${money(Math.round(vd))}</td></tr></table>
+  <table class="val"><thead><tr style="background:${K}"><th>DEVENGADO</th><th class="n">VALOR</th><th>DEDUCCIONES</th><th class="n">VALOR</th></tr></thead><tbody>${filas}
+  <tr class="t" style="background:${KS}"><td>TOTAL DEVENGADO</td><td class="n">${money(val)}</td><td>TOTAL DEDUCCIONES</td><td class="n">${money(ded)}</td></tr>
+  <tr class="neto" style="background:${K}"><td colspan="3">NETO A PAGAR · SON: ${esc(numLetras(Math.round(neto)))} M/CTE.</td><td class="n">${money(neto)}</td></tr></tbody></table>
+  <p class="ibc">IBC de las vacaciones: ${money(val)}${r.obs?' · Observaciones: '+esc(r.obs):''}${ant?' · Durante los días de descanso no se vuelve a pagar salario: ya se pagaron aquí.':''}</p>
+  <div class="firmas"><div><i></i><b>${esc(e.nombre)} · C.C. ${cedula(e.doc)}</b><span>Recibí conforme</span></div><div><i></i><b>${esc((c.empresa||'').toUpperCase())} · NIT ${esc(c.nit||'')}</b><span>Empleador</span></div></div></section>`;
+  const css=`@page{size:letter portrait;margin:0}*{box-sizing:border-box}html,body{margin:0;background:#fff;color:#111;font:8.5pt '${fuenteDe('desp').replace(/'/g,'')}',Arial,Helvetica,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .hoja{width:215.9mm;padding:0 14mm}.slip{padding:10mm 0 6mm}.hd{display:flex;justify-content:space-between;align-items:center;padding-bottom:2mm}.hd img{height:14mm;max-width:60mm;object-fit:contain}.hd div{text-align:right;display:flex;flex-direction:column}.hd b{font-size:10.5pt}.hd span{color:#555}.hd em{font-style:normal;font-weight:bold;font-size:9.5pt;margin-top:1mm}
+  .per{text-align:center;font-weight:bold;font-size:9pt;margin:2mm 0}table{width:100%;border-collapse:collapse;table-layout:fixed}td,th{border:.5pt solid #bfc4cf;padding:1.2mm 1.8mm;text-align:left;vertical-align:middle}
+  .inf th{width:14%;font-weight:bold}.val{margin-top:3mm}.val thead th{color:#fff}.n{text-align:right}.val th:nth-child(odd),.val td:nth-child(odd){width:35%}.t td{font-weight:bold}.neto td{color:#fff;font-weight:bold;font-size:9pt}.ibc{color:#555;font-size:7.5pt;margin:1.5mm 0 14mm}
+  .firmas{display:flex;gap:12mm}.firmas div{flex:1;display:flex;flex-direction:column}.firmas i{border-top:.7pt solid #333;width:70%;margin-bottom:1mm}.firmas span{color:#333}`;
+  const html=`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Comprobante vacaciones ${esc(e.nombre)}</title><style>${css}</style></head><body><div class="hoja">${slip}</div></body></html>`;
+  const old=document.getElementById('printFrame');if(old)old.remove();
+  const f=document.createElement('iframe');f.id='printFrame';f.title='Comprobante de vacaciones';f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+  f.onload=()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(er){toast('Este visor no permite imprimir.')}};
+  f.srcdoc=html;document.body.appendChild(f);return {val,sa,pe,fs,ded,neto,dias}}
 function renderVac(){
   const emps=empList().filter(e=>!UI.sede||e.sede===UI.sede),e=VC.eid?S.emps[VC.eid]:null;
   let h=`<div class="bar"><h2 class="grow">Control de vacaciones</h2>${sedeSelect('vcSede')}<button class="free" id="vcX">Descargar Excel</button></div>
@@ -5292,7 +5326,7 @@ function renderVac(){
     <div class="scroll"><table><thead><tr><th>Periodo</th><th>Desde</th><th>Hasta</th><th class="n">Causados</th><th class="n">Tomados</th><th class="n">Pendientes</th><th>Estado</th></tr></thead><tbody>${v.periodos.map(p=>`<tr><td>Periodo ${p.n}</td><td>${fCorta(p.desde)}</td><td>${fCorta(p.hasta)}</td><td class="n">${p.causados.toLocaleString('es-CO')}${p.completo?'':' <span class="status">(en curso)</span>'}</td><td class="n">${p.tomados.toLocaleString('es-CO')}</td><td class="n"><b>${p.pend.toLocaleString('es-CO')}</b></td><td><span class="pill ${p.estado==='Pendiente'?'warn':p.estado==='Parcial'?'warn':p.estado==='Disfrutado'||p.estado==='Al día'?'good':'mute'}">${p.estado}</span></td></tr>`).join('')||'<tr><td colspan="7" class="status">Registre la fecha de ingreso del trabajador.</td></tr>'}</tbody></table></div>
     <div class="grid-form" style="padding:12px 0 0"><label class="f">Días hábiles tomados antes de usar la app<input id="vcIni" type="number" min="0" step="0.5" value="${+e.vacTomadas||0}"></label></div>
     <h4 style="margin:16px 0 8px">Vacaciones registradas</h4>
-    ${(e.vacReg||[]).length?`<div class="scroll"><table><thead><tr><th>Tipo</th><th>Salida</th><th>Último día</th><th>Reintegro</th><th class="n">Días hábiles</th><th>Periodo(s)</th><th>Observaciones</th><th></th></tr></thead><tbody>${(e.vacReg||[]).slice().sort((a,b)=>a.desde<b.desde?1:-1).map(r=>`<tr><td>${r.tipo==='compensa'?'Compensadas en dinero':'Disfrutadas'}</td><td>${fCorta(r.desde)}</td><td>${fCorta(r.hasta||'')}</td><td>${fCorta(r.reint||'')}</td><td class="n">${r.dias}</td><td>${(v.asign[r.id]||[]).map(n=>'P'+n).join(', ')}</td><td class="wrap">${esc(r.obs||'')}${r.nov&&r.nov.length?'<br><span class="status">Registrada en novedades</span>':''}</td><td><button class="ghost danger" data-vdel="${r.id}">Quitar</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="status">No hay vacaciones registradas.</p>'}
+    ${(e.vacReg||[]).length?`<div class="scroll"><table><thead><tr><th>Tipo</th><th>Salida</th><th>Último día</th><th>Reintegro</th><th class="n">Días hábiles</th><th>Periodo(s)</th><th>Observaciones</th><th></th></tr></thead><tbody>${(e.vacReg||[]).slice().sort((a,b)=>a.desde<b.desde?1:-1).map(r=>`<tr><td>${r.tipo==='compensa'?'Compensadas en dinero':'Disfrutadas'}</td><td>${fCorta(r.desde)}</td><td>${fCorta(r.hasta||'')}</td><td>${fCorta(r.reint||'')}</td><td class="n">${r.dias}</td><td>${(v.asign[r.id]||[]).map(n=>'P'+n).join(', ')}</td><td class="wrap">${esc(r.obs||'')}${r.nov&&r.nov.length?'<br><span class="status">Registrada en novedades</span>':''}</td><td style="white-space:nowrap"><button class="ghost free" data-vcomp="${r.id}" title="Descargar o imprimir el comprobante de pago con sus deducciones">Comprobante de pago</button> <button class="ghost danger" data-vdel="${r.id}">Quitar</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="status">No hay vacaciones registradas.</p>'}
     <h4 style="margin:16px 0 8px">Registrar vacaciones</h4>
     <form class="grid-form" id="vcF" style="padding:0">
       <label class="f">Tipo<select id="vcT"><option value="disfrute"${F.tipo==='disfrute'?' selected':''}>Disfrutadas</option><option value="compensa"${F.tipo==='compensa'?' selected':''}>Compensadas en dinero</option></select></label>
@@ -5315,11 +5349,12 @@ function renderVac(){
     $('#vcIni').onchange=ev=>{e.vacTomadas=+ev.target.value||0;persist('emp',e.id);renderVac()};
     const up=(id,k,fn)=>{const x=$(id);if(x)x.onchange=ev=>{F[k]=fn?fn(ev.target):ev.target.value;renderVac()}};
     up('#vcT','tipo');up('#vcD','desde');up('#vcN','dias',t=>+t.value||0);up('#vcO','obs');up('#vcNv','nov',t=>t.checked);up('#vcAnt','ant',t=>t.checked);up('#vcPt','ptipo');
+    document.querySelectorAll('[data-vcomp]').forEach(b=>b.onclick=()=>{const r=(e.vacReg||[]).find(x=>x.id===b.dataset.vcomp);if(r){vacComprobante(e,r);toast('En la ventana de impresión elija «Guardar como PDF» para descargarlo')}});
     document.querySelectorAll('[data-vdel]').forEach(b=>b.onclick=()=>{const r=(e.vacReg||[]).find(x=>x.id===b.dataset.vdel);if(!r)return;
       (r.nov||[]).forEach(nv0=>{const d=S.nov[nv0.key];const x=d&&d.por&&d.por[e.id];if(x){x.vac=Math.max(0,(+x.vac||0)-nv0.dias);if(!x.vac)delete x.vac;if(nv0.dd){x.vacD=Math.max(0,(+x.vacD||0)-nv0.dd);if(!x.vacD)delete x.vacD}persist('nov',nv0.key)}});
       e.vacReg=e.vacReg.filter(x=>x!==r);persist('emp',e.id);renderVac();toast('Registro quitado')});
     $('#vcF').onsubmit=ev=>{ev.preventDefault();if(!F.desde||!(+F.dias>0))return toast('Escriba la fecha y los días');
-      const r={id:'v'+Date.now().toString(36),tipo:F.tipo,desde:F.desde,dias:+F.dias,obs:F.obs.trim()};
+      const r={id:'v'+Date.now().toString(36),tipo:F.tipo,desde:F.desde,dias:+F.dias,obs:F.obs.trim()};if(F.tipo==='disfrute'&&F.ant)r.ant=true;
       if(F.tipo==='disfrute'){const c=finVacaciones(F.desde,+F.dias);r.hasta=c.hasta;r.reint=c.reint;
         if(F.nov){r.nov=[];const ult=addDays(c.reint,-1);let f=F.desde;const cnt={};while(f<=ult){if(f.slice(8)!=='31'){const k=F.ptipo==='mensual'?`${f.slice(0,7)}_mensual`:`${f.slice(0,7)}_${+f.slice(8)<=15?'q1':'q2'}`;cnt[k]=(cnt[k]||0)+1}f=addDays(f,1)}
           const tot=Object.values(cnt).reduce((a,b)=>a+b,0);Object.entries(cnt).forEach(([k,d],i)=>{if((S.cierres||{})[k]){toast('Ojo: la nómina '+k.replace('_',' ')+' ya está guardada; esos días no se pasaron');return}const doc=S.nov[k]||(S.nov[k]={por:{}});doc.por=doc.por||{};const x=doc.por[e.id]||(doc.por[e.id]={});

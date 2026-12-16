@@ -824,15 +824,10 @@ function renderLegal(){
   $('#legal').innerHTML=`<span>SMMLV <b>${money(c.smmlv)}</b></span><span>Aux. <b>${money(c.aux)}</b></span><span>Hora = salario ÷ <b>${c.jornada*5}</b></span><span>Nocturno <b>${c.nocheIni}–${c.nocheFin}</b></span><span>Dom./fest. <b>${c.pagarDF?(c.dfHoraCompleta?'hora + ':'')+(c.dfAuto?Math.round(rateDF(todayCO())*100):c.pDF)+'%':'no se paga'}</b></span>`;
 }
 function renderEmpNav(){if(MODO!=='general'||typeof DATA==='undefined'||!DATA)return;const nav=document.querySelector('nav.tabs[role=tablist]');if(!nav)return;
-  let d=$('#empNav');if(!d){d=document.createElement('details');d.id='empNav';nav.prepend(d)}
-  const L=Object.entries(DATA.empresas||{}).filter(([id])=>esAdmin()||!(ME.empresas||[]).length||ME.empresas.includes(id)).sort((a,b)=>(a[1].config.empresa||'').localeCompare(b[1].config.empresa||''));
-  d.innerHTML=`<summary title="Ver y cambiar de empresa"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l7-4v18"/><path d="M19 21V11l-7-4"/><path d="M9 9v.01M9 13v.01M9 17v.01"/></svg><span>Empresas (${L.length})</span><span class="en-c">▾</span></summary>`+
-    L.map(([id,e])=>`<a href="#" role="button" data-enav="${esc(id)}" class="${id===DATA.actual?'on':''}" title="${esc(e.config.empresa||'Empresa')}">${esc(e.config.empresa||'Empresa')}${(DATA.vinc||{})[id]?'<span class="en-v" title="Vinculada con su app">↔</span>':''}</a>`).join('')+
-    (esAdmin()?'<a href="#" role="button" data-enavnew="1" class="en-add">+ Agregar empresa</a>':'')+'<a href="#" role="button" data-enavall="1" class="en-all">Ver todas las empresas</a>';
-  d.querySelectorAll('[data-enav]').forEach(a=>a.onclick=ev=>{ev.preventDefault();const id=a.dataset.enav;if(id===DATA.actual)return;sync();saveLocal();renderPicker();const b=document.querySelector(`[data-eid="${CSS.escape(id)}"]`);if(b)b.click()});
-  const go=(foco)=>{sync();saveLocal();renderPicker();if(foco){const n=$('#neN');if(n){n.closest('.section').scrollIntoView({block:'start'});n.focus()}}else scrollTo({top:0})};
-  const na=d.querySelector('[data-enavnew]');if(na)na.onclick=ev=>{ev.preventDefault();go(true)};
-  d.querySelector('[data-enavall]').onclick=ev=>{ev.preventDefault();go(false)};
+  let d=$('#empNav');if(!d||d.tagName!=='BUTTON'){if(d)d.remove();d=document.createElement('button');d.type='button';d.id='empNav';d.className='empChg';nav.prepend(d)}
+  d.title='Volver al panel principal de empresas';
+  d.innerHTML=`<svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h11l-3-3"/><path d="M17 17H6l3 3"/></svg><span>Cambiar de empresa</span>`;
+  d.onclick=ev=>{ev.preventDefault();ev.stopPropagation();sync();saveLocal();renderPicker();scrollTo({top:0})};
 }
 function renderWho(){$('#who').innerHTML=`<span class="status">${esc((ME&&ME.nombre)||CUR.email)} ${esAdmin()?'<span class="pill good">Administrador</span>':'<span class="pill">Usuario</span>'} · <button class="ghost free" style="padding:2px 6px" id="wBk">${esAdmin()?'Copia de seguridad':'Mi contraseña'}</button><button class="ghost free" style="padding:2px 6px" id="wOut">Cerrar sesión</button></span>`;
   if(MODO==='general'){const x=document.createElement('button');x.className='ghost free';x.style.padding='2px 6px';x.textContent='Ver todas las empresas';x.onclick=()=>{sync();saveLocal();renderPicker()};$('#who .status').prepend(x);

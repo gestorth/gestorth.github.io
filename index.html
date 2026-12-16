@@ -5280,7 +5280,7 @@ function diasPagoVac(r){if(r.nov&&r.nov.length){const t=r.nov.reduce((a,n)=>a+(+
 function vacComprobante(e,r){const c=S.config,v=periodosVac(e),sal=salarioEn(e,{ini:r.desde})||+e.salario||0,vd=sal/30,dias=diasPagoVac(r),val=RDN(vd*dias);
   const ant=r.ant||(r.nov||[]).some(n=>n.dd),xs=sal/c.smmlv,tf=xs<4?0:xs<16?.01:xs<17?.012:xs<18?.014:xs<19?.016:xs<20?.018:.02;
   const sa=C100(val*c.salud/100),pe=C100(val*c.pension/100),fs=tf?C100(val*tf):0,ded=sa+pe+fs,neto=val-ded;
-  const pers=(v.asign[r.id]||[]).map(n=>{const p=v.periodos.find(x=>x.n===n);return p?`${fCorta(p.desde)} a ${fCorta(p.hasta)}`:''}).filter(Boolean).join(' y ');
+  const pers=(v.asign[r.id]||[]).slice(0,1).map(n=>{const p=v.periodos.find(x=>x.n===n);return p?`${fCorta(p.desde)} a ${fCorta(p.hasta)}`:''}).filter(Boolean).join(' y ');
   const pago=ant&&r.nov&&r.nov[0]?r.nov[0].key:'';const pagoT=pago?(()=>{const [m,t]=pago.split('_');const [y,mm]=m.split('-');const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'][+mm-1];return `nómina ${t==='mensual'?'de '+MES:(t==='q1'?'1.ª quincena de ':'2.ª quincena de ')+MES} de ${y}`})():'';
   const K='#'+DC(),KS='#'+DS(),lg=logoDoc();
   const fila=(a,b,cc,d)=>`<tr><td>${a}</td><td class="n">${b}</td><td>${cc}</td><td class="n">${d}</td></tr>`;

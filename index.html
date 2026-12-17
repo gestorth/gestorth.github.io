@@ -858,7 +858,7 @@ function alertasInicio(venc){
   try{if(venc.length)add('alta','contratos',`${venc.length} contrato${venc.length>1?'s':''} a término fijo por vencer`,'Recuerde el preaviso escrito de 30 días si no se va a prorrogar: '+venc.sort((a,b)=>a[1]<b[1]?-1:1).map(([e,f])=>`${e.nombre} (${fCorta(f)})`).join(', '))}catch(x){}
   try{const dv=[];empAll().filter(e=>!e.retiro||e.retiro>=hoy).forEach(e=>(e.docsIng||[]).forEach(d=>{if(d.vence&&d.vence<=addDays(hoy,30)&&!(e.docsIng||[]).some(o=>o!==d&&o.tipo===d.tipo&&(!o.vence||o.vence>d.vence)))dv.push([e,d])}));
     if(dv.length){const venc=dv.filter(([,d])=>d.vence<hoy).length;add(venc?'alta':'media','th',`${dv.length} documento${dv.length===1?'':'s'} del expediente ${venc?`vencido${dv.length===1?'':'s'} o por vencer`:'por vencer'}`,dv.slice(0,8).map(([e,d])=>`${e.nombre.split(' ').slice(0,2).join(' ')}: ${d.tipo} (${d.vence<hoy?'venció':'vence'} ${fCorta(d.vence)})`).join(' · ')+(dv.length>8?' …':'')+'. Renuévelos en Talento humano › Expediente y documentos.')}}catch(e){}
-  try{const pp=ppEnCurso().map(e=>[e,ppDe(e).venc]).filter(([,v])=>v&&v>=hoy&&v<=addDays(hoy,15));if(pp.length)add('alta','empleados',`${pp.length} periodo${pp.length>1?'s':''} de prueba termina${pp.length>1?'n':''} en los próximos 15 días`,'Evalúe antes del vencimiento: '+pp.map(([e,v])=>`${e.nombre} (${fCorta(v)})`).join(', ')+'. Toque para verificar las fechas, evaluar, aprobar o hacer la carta de no aprobación.',pp.map(([e])=>e.id).join(','))}catch(x){}
+  try{const pp=pruebasInicio().filter(x=>x.dias>=0&&x.dias<=15).map(x=>[x.e,x.v]);if(pp.length)add('alta','empleados',`${pp.length} periodo${pp.length>1?'s':''} de prueba termina${pp.length>1?'n':''} en los próximos 15 días`,'Evalúe antes del vencimiento: '+pp.map(([e,v])=>`${e.nombre} (${fCorta(v)})`).join(', ')+'. Toque para verificar las fechas, evaluar, aprobar o hacer la carta de no aprobación.',pp.map(([e])=>e.id).join(','))}catch(x){}
   try{const vv=empList().map(e=>[e,calcVac(e,hoy)]).filter(([,v])=>v&&v.pend>=15).sort((a,b)=>b[1].pend-a[1].pend);
     const dos=vv.filter(([,v])=>v.pend>=30);if(dos.length)add('alta','vac',`${dos.length} empleado${dos.length>1?'s':''} con dos o más periodos de vacaciones acumulados`,dos.map(([e,v])=>`${e.nombre} (${Math.floor(v.pend)} días)`).join(', '));
     const uno=vv.filter(([,v])=>v.pend<30);if(uno.length)add('media','vac',`${uno.length} empleado${uno.length>1?'s':''} con un periodo de vacaciones por disfrutar`,uno.map(([e,v])=>`${e.nombre} (${Math.floor(v.pend)} días)`).join(', '))}catch(x){}
@@ -969,16 +969,30 @@ async function descargarNominaElectronica(){
   const buf=await wb.xlsx.writeBuffer();const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=`Nomina electronica DIAN ${MESESL[pM.m-1]} ${pM.y}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
   try{bitacora(`Descargó el archivo de nómina electrónica de ${tituloP(pM)}`)}catch(e){}
   toast(`Nómina electrónica de ${tituloP(pM)}: ${n} trabajador${n===1?'':'es'}. Transmítala a más tardar el ${fCorta(habilN(new Date(Date.UTC(pM.y,pM.m,1)).toISOString().slice(0,7),10))}.`)}
+/* quiénes están en periodo de prueba, del que vence primero al último */
+function pruebasInicio(){
+  const hoy=todayCO();
+  return ppEnCurso().filter(e=>!e.retiro&&!esContratista(e)&&e.ingreso<=hoy).map(e=>{const p=ppDe(e);let tope='';
+    if(/fijo/i.test(e.contrato||''))try{const I=fijoInfo(e);if(I.fin0&&I.dias>0&&I.dias<360)tope=addDays(e.ingreso,Math.max(1,Math.floor(I.dias/5))-1)}catch(x){} // fijo menor de un año: quinta parte del término (art. 78 CST)
+    const corto=!!tope&&tope<p.venc,v=corto?tope:p.venc;return {e,venc:p.venc,v,corto,dias:Math.round((D(v)-D(hoy))/864e5),ev:!!(p.ev&&(p.ev.items||[]).some(Boolean))||(e.docsIng||[]).some(d=>/periodo de prueba/i.test(d.tipo))}})
+    .filter(x=>x.venc>=hoy).sort((a,b)=>a.v<b.v?-1:a.v>b.v?1:0)}
+function pruebaInicio(L){
+  if(!puedeVer('empleados'))return '';
+  const cab='<h2 style="margin:18px 0 10px">Próximos a cumplir el periodo de prueba</h2>';
+  if(!L.length)return cab+'<div class="panel" style="margin:0"><span class="status">Ningún empleado está en periodo de prueba.</span></div>';
+  return cab+`<div class="panel" style="padding:0" id="iniPP"><div class="tw"><table><thead><tr><th>Empleado</th><th>Ingreso</th><th>Vence</th><th>Evaluación</th><th></th></tr></thead><tbody>${L.map(x=>{const d=x.dias;return `<tr><td><b>${esc(x.e.nombre)}</b><br><span class="status">${esc([x.e.cargo,x.e.sede].filter(Boolean).join(' · '))}</span></td><td style="white-space:nowrap">${fCorta(x.e.ingreso)}</td><td><b>${fCorta(x.v)}</b> <span class="pill ${d<=7?'bad':d<=15?'warn':'good'}" style="white-space:nowrap">${d<0?'tope vencido':d===0?'hoy':d===1?'mañana':'en '+d+' días'}</span>${x.corto?`<br><span class="status">Tope por contrato fijo menor de un año (art. 78 CST). En la ficha figura ${fCorta(x.venc)}.</span>`:''}</td><td>${x.ev?'<span class="pill good">Registrada</span>':'<span class="pill warn">Pendiente</span>'}</td><td><button class="free ghost" data-go="empleados" data-gopp="${esc(x.e.id)}">Abrir</button></td></tr>`}).join('')}</tbody></table></div></div>`}
 function renderInicio(){
   const c=S.config,hoy=todayCO(),act=empList(),mesN=+hoy.slice(5,7),MES=MESESL[mesN-1]||'';
   let porLiq=0,venc=[],cumple=[];
   try{porLiq=empAll().filter(e=>e.retiro&&e.activo!==false&&!Object.values(S.liq||{}).some(l=>l.empId===e.id)).length}catch(x){}
   try{act.forEach(e=>{const f=fijoInfo(e);if(f&&f.fin&&f.fin>=hoy&&f.fin<=addDays(hoy,45)&&!(e.noProrr&&e.noProrr.firmada&&e.retiro))venc.push([e,f.fin])})}catch(x){}
   try{act.forEach(e=>{const n=e.nacimiento||'';if((n&&+n.slice(5,7)===mesN)||(!n&&new RegExp(nrm(MES)).test(nrm(e.cumple||''))))cumple.push(e)})}catch(x){}
+  let enPP=[];try{enPP=pruebasInicio()}catch(x){console.warn(x)}
   const k=(v,t,tab)=>`<button class="free kpi ini-k" ${tab?`data-go="${tab}"`:''}><span class="v">${v}</span><span class="k">${t}</span></button>`;
-  const mods=[...document.querySelectorAll('nav.tabs[role=tablist] button')].filter(b=>b.dataset.tab!=='inicio'&&!b.hidden);
+  const mods=[...document.querySelectorAll('nav.tabs[role=tablist] button[data-tab]')].filter(b=>b.dataset.tab!=='inicio'&&!b.hidden);
   $('#v-inicio').innerHTML=`<div class="bar"><h2 class="grow">Bienvenida${ME&&ME.nombre?', '+esc(ME.nombre.split(' ')[0]):''}</h2><span class="status">${esc(fechaLarga(hoy))}</span></div>
-   <div class="ini-kpis">${k(act.length,'Empleados activos','empleados')}${k(porLiq,'Retiros por liquidar','liq')}${k(venc.length,'Contratos fijos vencen en 45 días','contratos')}${k(cumple.length,'Cumpleaños de '+MES,'empleados')}</div>
+   <div class="ini-kpis">${k(act.length,'Empleados activos','empleados')}${k(enPP.length,'En periodo de prueba','empleados')}${k(porLiq,'Retiros por liquidar','liq')}${k(venc.length,'Contratos fijos vencen en 45 días','contratos')}${k(cumple.length,'Cumpleaños de '+MES,'empleados')}</div>
+   ${pruebaInicio(enPP)}
    ${alertasInicio(venc)}
    ${calendarioInicio()}
    ${indicadoresInicio()}

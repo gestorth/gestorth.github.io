@@ -5030,7 +5030,7 @@ function calcLiq(e,F){
   const L={sal,aux,prom,promV,base:sal+aux+prom,baseVac:sal+promV,baseInd:sal+prom,items:[],ded:[],per:[]};
   const iniC=maxF(ing,`${y}-01-01`),iniP=maxF(ing,sem),aus=+F.lnrA||0,ausP=+F.lnrS||0;
   {const sbC=salarioBase(e,iniC,F.retiro,false),sbP=salarioBase(e,iniP,F.retiro,true);
-   L.baseCes=sbC.prom?sbC.v+auxProm(e,iniC,F.retiro,aux)+prom:L.base;L.basePrima=sbP.prom?sbP.v+auxProm(e,iniP,F.retiro,aux)+prom:L.base;L.notaCes=sbC.prom?sbC.nota:'';L.notaPrima=sbP.prom?sbP.nota:''}
+   L.baseCes=L.base;L.basePrima=L.base;L.notaCes='';L.notaPrima='';void sbC;void sbP} // la base de la liquidación es la del recuadro «Salario base de liquidación» (sueldo + promedio variable + auxilio)
   if(+F.baseMan>0){L.base=L.baseCes=L.basePrima=Math.round(+F.baseMan);L.notaCes=L.notaPrima='';L.baseFija=true}
   const dC=Math.max(0,d360(iniC,F.retiro)-aus),dP=F.primaPagada?0:Math.max(0,d360(iniP,F.retiro)-ausP),dT=d360(ing,F.retiro);
   const ausT=F.lnrT!=null?+F.lnrT||0:aus,vT=Math.max(0,dT-ausT)/360*15,vP=Math.max(0,vT-(+F.vacDisf||0)); // las licencias no remuneradas no suman tiempo de vacaciones

@@ -3795,7 +3795,7 @@ function renderCont(){CTB.mes=CTB.mes||UI.mes;const mes=CTB.mes,[y,m]=mes.split(
   const Ls=CTB.comp==='todos'?L:L.filter(l=>l.tipo===CTB.comp),sinG=X.filas.some(f=>!f.guardada);
   let h=`<div class="bar"><h2 class="grow">Contabilidad de nómina · ${MESESL[m-1]} ${y}</h2><input class="free" type="month" id="ctMes" value="${mes}" aria-label="Mes">
    <select id="ctComp" class="free" aria-label="Comprobante"><option value="todos">Todos los comprobantes</option>${CONT_COMP.map(([k,t])=>`<option value="${k}"${CTB.comp===k?' selected':''}>${t}</option>`).join('')}</select>
-   <button class="free primary" id="ctXls">Descargar Excel (tipo Siigo)</button></div>
+   <button class="free primary" id="ctXls">Descargar Excel (tipo Siigo)</button><button class="free" id="ctTxt" title="Archivo plano para importar en el programa contable">Archivo plano (${esc(((c.contPlano||{}).ext||'txt').toUpperCase())})</button></div>
   <p class="note">Comprobantes contables del mes con el plan único de cuentas (PUC): causación de la nómina, de la seguridad social y de las provisiones, y el pago de la nómina, de la planilla y de la prima. Cada comprobante cuadra débitos y créditos. Las cuentas se pueden cambiar abajo en «Plan de cuentas».</p>
   ${sinG?`<div class="alert warn">La nómina de este mes no está guardada del todo: los valores pueden cambiar. Guárdela en Nómina antes de contabilizar.</div>`:''}`;
   const res=CONT_COMP.map(([k,t])=>{const A=L.filter(l=>l.tipo===k),d=A.reduce((a,l)=>a+l.d,0),cr=A.reduce((a,l)=>a+l.c,0);return {k,t,n:A.length?A[0].comp:'',d,cr,ok:d===cr,lin:A.length}}).filter(r=>r.lin);
@@ -3807,6 +3807,9 @@ function renderCont(){CTB.mes=CTB.mes||UI.mes;const mes=CTB.mes,[y,m]=mes.split(
   h+=`<details class="section" style="margin-top:18px"${CTB.cfg?' open':''} id="ctCfg"><summary><b>Plan de cuentas, área de cada empleado y NIT de las entidades</b></summary>
    <div class="panel" style="padding:14px;margin-top:8px"><div class="bar" style="flex-wrap:wrap;gap:8px"><label class="f" style="flex-direction:row;align-items:center;gap:6px">Área por defecto<select id="ctAreaDef">${[['51','51 · Administración'],['52','52 · Ventas'],['72','72 · Producción']].map(([v,t])=>`<option value="${v}"${(c.contAreaDef||'51')===v?' selected':''}>${t}</option>`).join('')}</select></label>
    ${CONT_COMP.map(([k,t,p])=>`<label class="f" style="flex-direction:row;align-items:center;gap:6px">${t}<input data-ctp="${k}" value="${esc((c.contPref||{})[k]||p)}" style="width:70px"></label>`).join('')}</div>
+   <h4 style="margin:14px 0 6px">Archivo plano para el programa contable</h4><p class="note" style="margin:0 0 6px">Columnas: tipo y número de comprobante, fecha, cuenta, nombre de la cuenta, NIT y nombre del tercero, sucursal, centro de costo, descripción, débito, crédito, naturaleza (D/C) y valor. Ajuste el formato al que pide su programa.</p>
+   <div class="bar" style="flex-wrap:wrap;gap:8px">${(()=>{const P=c.contPlano||{};const sel=(k,lab,ops,def)=>`<label class="f" style="flex-direction:row;align-items:center;gap:6px">${lab}<select data-ctpl="${k}">${ops.map(([v,t])=>`<option value="${v}"${String(P[k]??def)===String(v)?' selected':''}>${t}</option>`).join('')}</select></label>`;
+     return sel('ext','Tipo de archivo',[['txt','TXT'],['csv','CSV']],'txt')+sel('sep','Separador',[[';','Punto y coma (;)'],[',','Coma (,)'],['|','Barra (|)'],['tab','Tabulador']],';')+sel('fecha','Fecha',[['dd/mm/aaaa','dd/mm/aaaa'],['aaaa-mm-dd','aaaa-mm-dd'],['ddmmaaaa','ddmmaaaa'],['aaaammdd','aaaammdd']],'dd/mm/aaaa')+sel('enc','Encabezado',[['true','Con títulos'],['false','Sin títulos']],'true')+sel('dec','Valores',[['false','Sin decimales'],['true','Con 2 decimales']],'false')+sel('bom','Codificación',[['true','UTF-8 (Excel, Siigo Nube)'],['false','UTF-8 sin BOM']],'true')+`<label class="f" style="flex-direction:row;align-items:center;gap:6px">Centro de costo<input data-ctpl="cc" value="${esc(P.cc||'')}" style="width:90px"></label>`})()}</div>
    ${CONT_GRUPOS.map(([g,ks])=>`<h4 style="margin:14px 0 6px">${g}</h4><table class="mini"><tbody>${ks.map(k=>{const p=((c.contPUC||{})[k])||CONT_DEF[k];return `<tr><td style="width:130px"><input data-ctk="${k}" data-ix="0" value="${esc(p[0])}" style="width:120px"></td><td><input data-ctk="${k}" data-ix="1" value="${esc(p[1])}" style="width:100%;min-width:260px"></td></tr>`}).join('')}</tbody></table>`).join('')}
    <h4 style="margin:18px 0 6px">Área contable de cada empleado</h4><table class="mini"><tbody>${empList().map(e=>`<tr><td>${esc(e.nombre)}</td><td>${esc(e.cargo||'')}</td><td><select data-cta="${e.id}"><option value="">Por defecto (${c.contAreaDef||'51'})</option>${[['51','51 · Administración'],['52','52 · Ventas'],['72','72 · Producción']].map(([v,t])=>`<option value="${v}"${((c.contArea||{})[e.id])===v?' selected':''}>${t}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table>
    <h4 style="margin:18px 0 6px">NIT de las entidades (tercero en los pasivos de seguridad social)</h4><table class="mini"><tbody>${ents.map(n=>`<tr><td>${esc(n)}</td><td><input data-ctn="${esc(nrm(n))}" value="${esc(contNit(n))}" placeholder="NIT" style="width:140px"></td></tr>`).join('')}</tbody></table>
@@ -3814,17 +3817,30 @@ function renderCont(){CTB.mes=CTB.mes||UI.mes;const mes=CTB.mes,[y,m]=mes.split(
   $('#v-cont').innerHTML=h;
   $('#ctMes').onchange=e=>{if(e.target.value){CTB.mes=e.target.value;renderCont()}};$('#ctComp').onchange=e=>{CTB.comp=e.target.value;renderCont()};
   document.querySelectorAll('[data-ctc]').forEach(a=>a.onclick=ev=>{ev.preventDefault();CTB.comp=a.dataset.ctc;renderCont()});
-  $('#ctXls').onclick=()=>excelCont(mes);
+  $('#ctXls').onclick=()=>excelCont(mes);$('#ctTxt').onclick=()=>planoCont(mes);
   const g=()=>{saveLocal();CTB.cfg=true;renderCont()};
   $('#ctCfg').ontoggle=e=>{CTB.cfg=e.target.open};
   if(PERM.write){
   $('#ctAreaDef').onchange=e=>{c.contAreaDef=e.target.value;g()};
+  document.querySelectorAll('[data-ctpl]').forEach(i=>i.onchange=()=>{c.contPlano=c.contPlano||{};const k=i.dataset.ctpl,v=i.value;c.contPlano[k]=['enc','dec','bom'].includes(k)?v==='true':v;g()});
   document.querySelectorAll('[data-ctp]').forEach(i=>i.onchange=()=>{c.contPref=c.contPref||{};c.contPref[i.dataset.ctp]=i.value.trim().toUpperCase()||CONT_COMP.find(x=>x[0]===i.dataset.ctp)[2];g()});
   document.querySelectorAll('[data-ctk]').forEach(i=>i.onchange=()=>{const k=i.dataset.ctk;c.contPUC=c.contPUC||{};const p=[...(c.contPUC[k]||CONT_DEF[k])];p[+i.dataset.ix]=i.value.trim();if(!p[0])p[0]=CONT_DEF[k][0];c.contPUC[k]=p;g()});
   document.querySelectorAll('[data-cta]').forEach(i=>i.onchange=()=>{c.contArea=c.contArea||{};if(i.value)c.contArea[i.dataset.cta]=i.value;else delete c.contArea[i.dataset.cta];g()});
   document.querySelectorAll('[data-ctn]').forEach(i=>i.onchange=()=>{c.contNit=c.contNit||{};const v=i.value.trim();if(v)c.contNit[i.dataset.ctn]=v;else delete c.contNit[i.dataset.ctn];g()});
   $('#ctReset').onclick=()=>{delete c.contPUC;delete c.contPref;g();toast('Cuentas predeterminadas restablecidas')}}
   lockUI()}
+
+async function planoCont(mes){const c=S.config,P=c.contPlano||{},sep={';':';',',':',','|':'|','tab':'\t'}[P.sep||';'],ff=P.fecha||'dd/mm/aaaa',[y,m]=mes.split('-').map(Number),{L}=contComprobantes(mes);
+  if(!L.length)return toast('No hay movimientos contables en este mes');
+  const fd=f=>{const [a,b,d]=f.split('-');return ff==='aaaa-mm-dd'?f:ff==='ddmmaaaa'?d+b+a:ff==='aaaammdd'?a+b+d:`${d}/${b}/${a}`};
+  const cl=v=>{v=String(v??'').replace(/[\r\n\t]+/g,' ');return (sep!=='\t'&&(v.includes(sep)||v.includes('"')))?'"'+v.replace(/"/g,'""')+'"':v};
+  const nm=v=>P.dec?(+v).toFixed(2):String(Math.round(+v));
+  const tc=k=>((c.contPref||{})[k]||CONT_COMP.find(x=>x[0]===k)[2]),num=comp=>comp.split('-').pop();
+  const H=['Tipo comprobante','Numero comprobante','Fecha','Cuenta contable','Nombre cuenta','NIT tercero','Nombre tercero','Sucursal','Centro de costo','Descripcion','Debito','Credito','Naturaleza','Valor'];
+  const rows=L.map(l=>[tc(l.tipo),num(l.comp),fd(l.fecha),l.cta,l.nom,l.id,l.ter,'0',P.cc||'',l.desc,nm(l.d),nm(l.c),l.d?'D':'C',nm(l.d||l.c)]);
+  const txt=(P.enc===false?'':H.map(cl).join(sep)+'\r\n')+rows.map(r=>r.map(cl).join(sep)).join('\r\n')+'\r\n';
+  const ext=P.ext||'txt',bom=P.bom===false?'':'\ufeff';
+  await guardarArchivo(`Contabilidad nomina ${y}-${String(m).padStart(2,'0')} - ${(c.empresa||'').replace(/[\\/:*?"<>|]/g,'')}.${ext}`,new Blob([bom+txt],{type:ext==='csv'?'text/csv;charset=utf-8':'text/plain;charset=utf-8'}))}
 async function excelCont(mes){if(typeof ExcelJS==='undefined'){toast('No se pudo cargar el generador de Excel. Revise la conexión.');return}
   const c=S.config,[y,m]=mes.split('-').map(Number),{L}=contComprobantes(mes),wb=new ExcelJS.Workbook(),NAVY='FF'+DC(),MON='#,##0',bd={style:'thin',color:{argb:'FFC9CED8'}},BOX={top:bd,left:bd,bottom:bd,right:bd};
   const cab=(ws,tit,n)=>{ws.mergeCells(1,1,1,n);ws.getCell(1,1).value=tit;ws.getCell(1,1).font={bold:true,size:13,color:{argb:NAVY}};ws.mergeCells(2,1,2,n);ws.getCell(2,1).value=(c.empresa||'').toUpperCase();ws.getCell(2,1).font={bold:true};ws.mergeCells(3,1,3,n);ws.getCell(3,1).value=String(c.nit||'');ws.mergeCells(4,1,4,n);ws.getCell(4,1).value=`De ${MESESL[m-1]} 01 ${y} a ${MESESL[m-1]} ${finMes(mes).slice(8)} ${y}`};

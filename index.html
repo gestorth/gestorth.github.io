@@ -3763,7 +3763,7 @@ function contFilasMes(mes){const ci=S.cierres||{},tipos=pilaMes(mes).tipos,out=[
     out.push({e:S.emps[e.id]||e,dev:V('dev'),ded:V('ded'),basico:V('basico')+V('lrP'),vacP:V('vacP'),incap:V('incap'),extras:V('recNoc')+V('recDF')+V('ext'),com:V('com'),aux:V('auxT'),nsal:V('nsal'),salud:V('salud'),pension:V('pension'),fsp:V('fsp'),ret:V('ret'),pre:V('pre'),emb:V('emb'),ant:V('ant'),otr:V('otr'),neto:V('neto'),guardada:tipos.every(t=>ci[`${mes}_${t}`])})});
   return {tipos,filas:out}}
 function contComprobantes(mes){const c=S.config,[y,m]=mes.split('-').map(Number),fin=finMes(mes),X=contFilasMes(mes),L=[],nc=(k)=>{const p=(c.contPref||{})[k]||CONT_COMP.find(x=>x[0]===k)[2];return `${p}-${y}${String(m).padStart(2,'0')}`};
-  const add=(comp,fecha,k,e,ter,desc,d,cr)=>{d=Math.round(d||0);cr=Math.round(cr||0);let dd=0,cc=0;if(d>0)dd+=d;else cc-=d;if(cr>0)cc+=cr;else dd-=cr;if(!dd&&!cc)return;const [cta,nom]=ctaDe(k,e);L.push({tipo:comp,comp:nc(comp),fecha,cta,nom,id:ter.id||'',ter:ter.n||'',desc,d:dd,c:cc})};
+  const add=(comp,fecha,k,e,ter,desc,d,cr)=>{d=Math.round(d||0);cr=Math.round(cr||0);let dd=0,cc=0;if(d>0)dd+=d;else cc-=d;if(cr>0)cc+=cr;else dd-=cr;if(!dd&&!cc)return;const [cta,nom]=ctaDe(k,e);L.push({tipo:comp,comp:nc(comp),fecha,cta,nom,id:ter.id||'',ter:ter.n||'',desc,d:dd,c:cc,sede:e?(e.sede||''):''})};
   const TE=e=>({id:String(e.doc||'').replace(/\D/g,'')||String(e.doc||''),n:e.nombre||''}),TN=n=>({id:contNit(n),n:n||'(sin entidad)'}),emp={id:String(c.nit||'').replace(/[^\d]/g,'').slice(0,9),n:c.empresa||''};
   // 1. causación de nómina
   X.filas.forEach(f=>{const e=f.e,t=TE(e),ds='Nómina '+MESESL[m-1].toLowerCase()+' '+y;
@@ -3800,8 +3800,9 @@ function renderCont(){CTB.mes=CTB.mes||UI.mes;const mes=CTB.mes,[y,m]=mes.split(
   const Ls=CTB.comp==='todos'?L:L.filter(l=>l.tipo===CTB.comp),sinG=X.filas.some(f=>!f.guardada);
   let h=`<div class="bar"><h2 class="grow">Contabilidad de nómina · ${MESESL[m-1]} ${y}</h2><input class="free" type="month" id="ctMes" value="${mes}" aria-label="Mes">
    <select id="ctComp" class="free" aria-label="Comprobante"><option value="todos">Todos los comprobantes</option>${CONT_COMP.map(([k,t])=>`<option value="${k}"${CTB.comp===k?' selected':''}>${t}</option>`).join('')}</select>
-   <button class="free primary" id="ctXls">Descargar Excel (tipo Siigo)</button><button class="free" id="ctTxt" title="Archivo plano para importar en el programa contable">Archivo plano (${esc(((c.contPlano||{}).ext||'txt').toUpperCase())})</button></div>
+   <button class="free primary" id="ctSg">Plantilla Siigo Nube</button><button class="free" id="ctXls">Excel (reporte)</button><button class="free" id="ctTxt" title="Archivo plano para importar en el programa contable">Archivo plano (${esc(((c.contPlano||{}).ext||'txt').toUpperCase())})</button></div>
   <p class="note">Comprobantes contables del mes con el plan único de cuentas (PUC): causación de la nómina, de la seguridad social y de las provisiones, y el pago de la nómina, de la planilla y de la prima. Cada comprobante cuadra débitos y créditos. Las cuentas se pueden cambiar abajo en «Plan de cuentas».</p>
+  ${CTB.sg?siigoPanel():''}
   ${sinG?`<div class="alert warn">La nómina de este mes no está guardada del todo: los valores pueden cambiar. Guárdela en Nómina antes de contabilizar.</div>`:''}`;
   const res=CONT_COMP.map(([k,t])=>{const A=L.filter(l=>l.tipo===k),d=A.reduce((a,l)=>a+l.d,0),cr=A.reduce((a,l)=>a+l.c,0);return {k,t,n:A.length?A[0].comp:'',d,cr,ok:d===cr,lin:A.length}}).filter(r=>r.lin);
   h+=`<div class="panel scroll" style="margin-bottom:14px"><table><thead><tr><th>Comprobante</th><th>Número</th><th class="n">Líneas</th><th class="n">Débitos</th><th class="n">Créditos</th><th>Estado</th></tr></thead><tbody>${res.map(r=>`<tr><td><a href="#" data-ctc="${r.k}">${r.t}</a></td><td>${r.n}</td><td class="n">${r.lin}</td><td class="n">${money(r.d)}</td><td class="n">${money(r.cr)}</td><td>${r.ok?'<span class="pill good">Cuadra</span>':`<span class="pill bad">Diferencia ${money(r.d-r.cr)}</span>`}</td></tr>`).join('')||'<tr><td colspan="6" class="status">No hay movimientos en este mes</td></tr>'}</tbody></table></div>`;
@@ -3822,7 +3823,7 @@ function renderCont(){CTB.mes=CTB.mes||UI.mes;const mes=CTB.mes,[y,m]=mes.split(
   $('#v-cont').innerHTML=h;
   $('#ctMes').onchange=e=>{if(e.target.value){CTB.mes=e.target.value;renderCont()}};$('#ctComp').onchange=e=>{CTB.comp=e.target.value;renderCont()};
   document.querySelectorAll('[data-ctc]').forEach(a=>a.onclick=ev=>{ev.preventDefault();CTB.comp=a.dataset.ctc;renderCont()});
-  $('#ctXls').onclick=()=>excelCont(mes);$('#ctTxt').onclick=()=>planoCont(mes);
+  $('#ctXls').onclick=()=>excelCont(mes);$('#ctSg').onclick=()=>{CTB.sg=!CTB.sg;renderCont()};siigoBind();$('#ctTxt').onclick=()=>planoCont(mes);
   const g=()=>{saveLocal();CTB.cfg=true;renderCont()};
   $('#ctCfg').ontoggle=e=>{CTB.cfg=e.target.open};
   if(PERM.write){
@@ -3835,6 +3836,55 @@ function renderCont(){CTB.mes=CTB.mes||UI.mes;const mes=CTB.mes,[y,m]=mes.split(
   $('#ctReset').onclick=()=>{delete c.contPUC;delete c.contPref;g();toast('Cuentas predeterminadas restablecidas')}}
   lockUI()}
 
+/* ===== plantilla de importación de comprobantes contables de Siigo Nube (Configuración – Contabilidad – Importación – Comprobantes contables) ===== */
+const SG_H=['Tipo de comprobante','Consecutivo comprobante','Fecha de elaboración ','Sigla moneda','Tasa de cambio','Código cuenta contable','Identificación tercero','Sucursal','Código producto','Código de bodega','Acción','Cantidad producto','Prefijo','Consecutivo','No. cuota','Fecha vencimiento','Código impuesto','Código grupo activo fijo','Código activo fijo','Descripción','Código centro/subcentro de costos','Débito','Crédito','Observaciones','Base gravable libro compras/ventas  ','Base exenta libro compras/ventas','Mes de cierre'];
+function sgCfg(){const c=S.config;c.siigo=c.siigo||{};const g=c.siigo,y=(CTB.mes||UI.mes).slice(0,4);if(!g.desde)g.desde=y+'-01';if(!g.hasta)g.hasta=CTB.mes||UI.mes;if(!g.tipo)g.tipo='1';if(!g.comps)g.comps=CONT_COMP.map(x=>x[0]);g.cc=g.cc||{};return g}
+function sgMeses(a,b){const out=[];let [y,m]=a.split('-').map(Number);const [y2,m2]=b.split('-').map(Number);while(y<y2||(y===y2&&m<=m2)){out.push(`${y}-${String(m).padStart(2,'0')}`);m++;if(m>12){m=1;y++}if(out.length>36)break}return out}
+function sgArmar(){const g=sgCfg(),meses=sgMeses(g.desde,g.hasta),C=[],falt={};let cons=parseInt(g.consec,10)||1;
+  meses.forEach(mes=>{let L=[];try{L=contComprobantes(mes).L}catch(x){console.warn('siigo',mes,x)}
+    CONT_COMP.forEach(([k,t])=>{if(!g.comps.includes(k))return;const A=L.filter(l=>l.tipo===k);if(!A.length)return;
+      A.forEach(l=>{if(!String(l.id||'').replace(/\D/g,''))falt[l.ter||'(sin nombre)']=(falt[l.ter||'(sin nombre)']||0)+1});
+      const d=A.reduce((a,l)=>a+l.d,0),cr=A.reduce((a,l)=>a+l.c,0);C.push({k,t,mes,num:cons++,comp:A[0].comp,L:A,d,cr})})});
+  return {g,meses,C,falt}}
+function siigoPanel(){const {g,C,falt}=sgArmar(),sedes=sedesLista(),nf=Object.keys(falt),tot=C.reduce((a,x)=>a+x.L.length,0),desc=C.filter(x=>x.d!==x.cr);
+  return `<div class="panel" style="padding:14px 16px;margin:0 0 14px;border-left:4px solid var(--accent)"><h3 style="margin:0 0 6px">Plantilla para importar en Siigo Nube</h3>
+   <p class="note" style="margin:0 0 10px">Genera el archivo con la misma estructura de la plantilla de Siigo (hoja «Datos»). En Siigo: <b>Configuración (engranaje) → Contabilidad → Importación → Comprobantes contables</b> → Comprobante contable → Siguiente, y en el paso 2 suba el archivo. Siigo recibe máximo 500 líneas por archivo: si hay más, se descarga un .zip con varios archivos para subirlos uno por uno.</p>
+   <div class="bar" style="flex-wrap:wrap;gap:10px;align-items:end">
+    <label class="f">Desde<input type="month" id="sgDe" value="${g.desde}"></label><label class="f">Hasta<input type="month" id="sgHa" value="${g.hasta}"></label>
+    <label class="f">Código del tipo de comprobante en Siigo<input id="sgTi" value="${esc(g.tipo)}" style="width:110px" title="Ejemplo: CC-1 → 1"></label>
+    <label class="f">Consecutivo inicial<input id="sgCo" type="number" min="1" value="${esc(g.consec||'')}" placeholder="El que sigue en Siigo" style="width:150px"></label></div>
+   <div style="margin:10px 0 4px"><b style="font-size:.85rem">Comprobantes que se incluyen</b><div style="display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:4px">${CONT_COMP.map(([k,t])=>`<label style="display:flex;gap:5px;align-items:center;font-size:.9rem"><input type="checkbox" data-sgc="${k}"${g.comps.includes(k)?' checked':''}> ${t}</label>`).join('')}</div></div>
+   ${sedes.length?`<div style="margin:10px 0 4px"><b style="font-size:.85rem">Código del centro de costo en Siigo</b> <span class="status">(opcional; como está en Siigo, por ejemplo 1-1. En blanco, la línea va sin centro de costo)</span><div style="display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:4px">${sedes.map(s=>`<label style="display:flex;gap:6px;align-items:center;font-size:.9rem">${esc(s)}<input data-sgcc="${esc(s)}" value="${esc(g.cc[s]||'')}" style="width:80px"></label>`).join('')}</div></div>`:''}
+   <p style="margin:10px 0 6px">${C.length?`<b>${C.length}</b> comprobantes · <b>${tot}</b> líneas · consecutivos <b>${C[0].num}</b> a <b>${C[C.length-1].num}</b>`:'<span class="status">No hay movimientos en esos meses.</span>'}</p>
+   ${nf.length?`<div class="alert warn">Siigo exige la identificación del tercero en cada línea. Faltan en: <b>${esc(nf.join(', '))}</b>. Escriba el NIT de las entidades abajo en «NIT de las entidades» y la cédula de los empleados en Empleados.</div>`:''}
+   ${desc.length?`<div class="alert warn">No cuadran: ${desc.map(x=>esc(x.comp)).join(', ')}.</div>`:''}
+   <div class="bar" style="margin-top:8px"><button class="primary" id="sgDl"${C.length?'':' disabled'}>Descargar plantilla llena</button><span class="grow"></span><span class="status">Use un consecutivo que no exista en Siigo para ese tipo de comprobante.</span></div></div>`}
+function siigoBind(){if(!CTB.sg)return;const g=sgCfg(),sv=()=>{saveLocal();renderCont()};
+  const on=(id,f)=>{const x=$('#'+id);if(x)x.onchange=()=>{f(x.value);sv()}};
+  on('sgDe',v=>{if(v)g.desde=v});on('sgHa',v=>{if(v)g.hasta=v});on('sgTi',v=>{g.tipo=v.replace(/\D/g,'')||g.tipo});on('sgCo',v=>{g.consec=v});
+  document.querySelectorAll('[data-sgc]').forEach(i=>i.onchange=()=>{const k=i.dataset.sgc;g.comps=g.comps.filter(x=>x!==k);if(i.checked)g.comps.push(k);sv()});
+  document.querySelectorAll('[data-sgcc]').forEach(i=>i.onchange=()=>{const v=i.value.trim();if(v)g.cc[i.dataset.sgcc]=v;else delete g.cc[i.dataset.sgcc];saveLocal()});
+  const b=$('#sgDl');if(b)b.onclick=()=>siigoDescargar()}
+async function siigoDescargar(){if(typeof ExcelJS==='undefined')return toast('No se pudo cargar el generador de Excel. Revise la conexión.');
+  const c=S.config,{g,C,falt}=sgArmar();if(!C.length)return toast('No hay movimientos en esos meses');
+  if(!g.consec&&!confirm('No escribió el consecutivo inicial: se numerará desde 1. ¿Continuar?'))return;
+  if(Object.keys(falt).length&&!confirm('Hay líneas sin identificación del tercero y Siigo las va a rechazar. ¿Descargar de todas formas?'))return;
+  const big=C.find(x=>x.L.length>500);if(big)return toast(`El comprobante ${big.comp} tiene ${big.L.length} líneas y Siigo acepta máximo 500 por archivo.`);
+  const grupos=[];let cur=[],n=0;C.forEach(x=>{if(n+x.L.length>500&&cur.length){grupos.push(cur);cur=[];n=0}cur.push(x);n+=x.L.length});if(cur.length)grupos.push(cur);
+  const fd=f=>{const [a,b,d]=String(f).split('-');return `${d}/${b}/${a}`},emp=(c.empresa||'').replace(/[\\/:*?"<>|]/g,'');
+  const libro=async G=>{const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Datos');ws.addRow(SG_H);
+    ws.getRow(1).eachCell((cl,j)=>{cl.font={bold:true,color:{argb:'FFFFFFFF'}};cl.fill={type:'pattern',pattern:'solid',fgColor:{argb:[1,2,3,6,7].includes(j)?'FFFF0000':'FF0070C0'}};cl.alignment={wrapText:true,vertical:'middle'}});ws.getRow(1).height=32;
+    G.forEach(x=>x.L.forEach(l=>{const e=(l.e||null),sede=l.sede||'';ws.addRow([+g.tipo||g.tipo,x.num,fd(l.fecha),null,null,String(l.cta),String(l.id||'').replace(/\D/g,''),null,null,null,null,null,null,null,null,null,null,null,null,String(l.desc||'').slice(0,100),(sede&&g.cc[sede])||null,l.d||0,l.c||0,`${x.t} ${MESESL[+x.mes.slice(5)-1].toLowerCase()} ${x.mes.slice(0,4)} (${x.comp})`.slice(0,300),null,null,null])}));
+    ws.getColumn(3).numFmt='@';ws.getColumn(6).numFmt='@';ws.getColumn(7).numFmt='@';[12,12,14,8,8,14,16,8,8,8,8,8,8,8,8,8,8,8,8,40,14,14,14,50,10,10,8].forEach((w,i)=>ws.getColumn(i+1).width=w);
+    return new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})};
+  const nom=(G,i)=>`Siigo comprobantes nomina ${g.desde}${g.hasta!==g.desde?' a '+g.hasta:''}${grupos.length>1?' - parte '+String(i+1).padStart(String(grupos.length).length,'0')+' de '+grupos.length:''} - ${emp}.xlsx`;
+  if(grupos.length===1){await guardarArchivo(nom(grupos[0],0),await libro(grupos[0]))}
+  else if(typeof JSZip!=='undefined'){const z=new JSZip();for(let i=0;i<grupos.length;i++)z.file(nom(grupos[i],i),await libro(grupos[i]));
+    const lst=grupos.map((G,i)=>`${nom(G,i)}: ${G.map(x=>x.comp+' (consecutivo '+x.num+', '+x.L.length+' líneas)').join(', ')}`).join('\r\n');z.file('LEAME - orden para subir a Siigo.txt','Suba los archivos en Siigo uno por uno, en este orden:\r\n\r\n'+lst+'\r\n');
+    await guardarArchivo(`Siigo comprobantes nomina ${g.desde} a ${g.hasta} - ${emp}.zip`,await z.generateAsync({type:'blob'}))}
+  else for(let i=0;i<grupos.length;i++)await guardarArchivo(nom(grupos[i],i),await libro(grupos[i]));
+  try{bitacora(`Plantilla Siigo Nube ${g.desde} a ${g.hasta}: ${C.length} comprobantes, consecutivos ${C[0].num} a ${C[C.length-1].num}`)}catch(x){}
+  toast(`Listo: ${C.length} comprobantes en ${grupos.length} archivo${grupos.length>1?'s':''}`)}
 async function planoCont(mes){const c=S.config,P=c.contPlano||{},sep={';':';',',':',','|':'|','tab':'\t'}[P.sep||';'],ff=P.fecha||'dd/mm/aaaa',[y,m]=mes.split('-').map(Number),{L}=contComprobantes(mes);
   if(!L.length)return toast('No hay movimientos contables en este mes');
   const fd=f=>{const [a,b,d]=f.split('-');return ff==='aaaa-mm-dd'?f:ff==='ddmmaaaa'?d+b+a:ff==='aaaammdd'?a+b+d:`${d}/${b}/${a}`};

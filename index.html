@@ -3762,7 +3762,7 @@ const CONT_COMP=[['nom','Causación de nómina','NOM'],['ss','Causación de segu
 function ctaDe(k,e){const c=S.config,p=((c.contPUC||{})[k])||CONT_DEF[k];let cod=String(p[0]||CONT_DEF[k][0]);const nom=p[1]||CONT_DEF[k][1];
   if(CONT_DEF[k][2]==='g'&&e){const a=((c.contArea||{})[e.id])||c.contAreaDef||'51';if(/^\d\d$/.test(a))cod=a+cod.slice(2)}return [cod,nom]}
 /* NIT de las entidades de seguridad social (sin dígito de verificación), tomados del auxiliar contable de Siigo de los clientes */
-const NIT_ENT=[['eps',/sura/,'800088702'],['eps',/sanitas/,'800251440'],['eps',/salud\s*total/,'800130907'],['eps',/famisanar/,'830003564'],['eps',/compensar/,'860066942'],['eps',/nueva\s*eps/,'900156264'],['eps',/capital\s*salud/,'900298372'],
+const NIT_ENT=[['eps',/sura/,'800088702'],['eps',/sanitas/,'800251440'],['eps',/salud\s*total/,'800130907'],['eps',/famisanar/,'830003564'],['eps',/compensar/,'860066942'],['eps',/nueva\s*eps/,'900156264'],['eps',/capital\s*salud/,'900298372'],['eps',/aliansalud/,'830113831'],['eps',/coosalud/,'900226715'],['eps',/mutual\s*ser/,'806008394'],['afp',/skandia|old\s*mutual/,'800253055'],
   ['afp',/porvenir/,'800224808'],['afp',/colfondos/,'800227940'],['afp',/protecci/,'800229739'],['afp',/colpensiones/,'900336004'],
   ['arl',/sura/,'800256161'],['ccf',/colsubsidio/,'860007336'],['ccf',/compensar/,'860066942'],['icbf',/icbf|bienestar/,'899999239'],['sena',/sena/,'899999034']];
 function contNit(n,k){const u=((S.config.contNit||{})[nrm(n||'')]);if(u)return u;const x=nrm(n||'').toLowerCase();if(!x)return '';const kk=k==='fces'?'afp':k;

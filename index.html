@@ -1071,6 +1071,7 @@ function migSedes1(){try{const c=S.config;if(!c||c.migSedes1)return false;c.migS
   if(antes.join('|')!==c.sedes.join('|'))try{bitacora('Centros de costo: se quitaron los de Escalautos ('+antes.filter(es).join(', ')+')')}catch(x){}return true}catch(x){console.warn('migSedes1',x);return false}}
 function render(){
   if(typeof S!=='undefined'&&S&&S.config){let g=false;if(!S.config.migSedes1&&migSedes1())g=true;if(!S.config.migPeso2&&migRevPeso())g=true;if(!S.config.migInvP1&&migInvPagadas())g=true;if(g)saveLocal()}
+  try{if(UI.sede&&!sedesLista().includes(UI.sede))UI.sede=''}catch(x){} // filtro de centro de costo que no existe en esta empresa: mostrar todos
   renderLegal();renderWho();
   if(!['inicio','hor','novedades','nomina','prov','cont','empleados','afil','pila','vac','liq','cert','contratos','th','sst','ps','params'].includes(UI.tab)||!puedeVer(UI.tab))UI.tab=(['inicio','nomina','hor','novedades','prov','empleados','afil','pila','vac','liq','cert','contratos','th','sst'].find(puedeVer))||'params';
   PERM.admin=esAdmin();PERM.cuentas=esAdmin()||!!(ME&&ME.perm&&ME.perm.cuentas);PERM.write=UI.tab==='params'||UI.tab==='inicio'?true:nivel(UI.tab)==='editar';
@@ -1083,7 +1084,7 @@ function render(){
 document.querySelectorAll('nav.tabs[role=tablist] button').forEach(b=>b.onclick=()=>{UI.tab=b.dataset.tab;saveUI();render();scrollTo({top:0})});
 document.querySelectorAll('#app .brand').forEach(b=>{b.style.cursor='pointer';b.title='Ir al inicio';b.onclick=()=>{UI.tab='inicio';saveUI();render();scrollTo({top:0})}});
 const lugarSede=sd=>{const c=S.config,d=(c.sedeDir||{})[sd]||c.direccion||'';return [sd,d].filter(Boolean).join(' – ')};
-function sedeSelect(id){return `<select class="free" id="${id}" aria-label="Centro de costo"><option value="">Todos los centros de costo</option>${S.config.sedes.map(s=>`<option${UI.sede===s?' selected':''}>${esc(s)}</option>`).join('')}</select>`}
+function sedeSelect(id){return `<select class="free" id="${id}" aria-label="Centro de costo"><option value="">Todos los centros de costo</option>${sedesLista().map(s=>`<option${UI.sede===s?' selected':''}>${esc(s)}</option>`).join('')}</select>`}
 function periodoCtl(pre){return `<input class="free" type="month" id="${pre}Mes" value="${UI.mes}" aria-label="Mes">
   <select class="free" id="${pre}Tipo" aria-label="Periodo"><option value="mensual"${UI.tipo==='mensual'?' selected':''}>Mes completo</option><option value="q1"${UI.tipo==='q1'?' selected':''}>1.ª quincena (1–15)</option><option value="q2"${UI.tipo==='q2'?' selected':''}>2.ª quincena (16–fin)</option></select>`}
 function bindPeriodo(pre,fn){$('#'+pre+'Mes').onchange=e=>{if(e.target.value){UI.mes=e.target.value;UI.det=null;saveUI();fn()}};$('#'+pre+'Tipo').onchange=e=>{UI.tipo=e.target.value;UI.det=null;saveUI();fn()}}

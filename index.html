@@ -1065,8 +1065,17 @@ function migInvPagadas(){try{const c=S.config;if(!c||c.migInvP1||!String(c.nit||
       const exo=c.exonerado&&f.ibc*2<10*c.smmlv,cl=(f.e&&f.e.arl)||e.arl||c.arlDef||'I';f.ap={salud:exo?0:C100(f.ibc*.085),pension:C100(f.ibc*.12),arl:C100(f.ibc*(c.arl[cl]??0.522)/100),caja:C100(f.ibc*c.caja/100),sena:exo?0:C100(f.ibc*.02),icbf:exo?0:C100(f.ibc*.03)};f.apTot=Object.values(f.ap).reduce((a,b)=>a+b,0);
       prDeFila(f,c);f.N={...(f.N||{}),obs:'Valores pagados según el Excel de la empresa'}})});
   c.migInvP1=true;try{bitacora('Nóminas oct–dic 2026: se dejaron exactamente como se pagaron'+(rep.length?' · sin encontrar: '+rep.join(', '):''))}catch(x){}return true}catch(x){console.warn('migInvPagadas',x);return false}}
+
+/* centros de costo: las empresas distintas de Escalautos no deben heredar las sedes de Escalautos */
+function migSedes1(){try{const c=S.config;if(!c||c.migSedes1)return false;c.migSedes1=true;const nit=String(c.nit||'').replace(/\D/g,'');if(nit.startsWith('901594919')||(MODO==='escalautos'&&!nit))return true;
+  const ESC=['directivos','paseo villa del rio','outlet factory','rotativo','morato','taller morato'],es=x=>ESC.includes(nrm(x||'').toLowerCase());
+  const propias=[...new Set(Object.values(S.emps||{}).map(e=>String(e.sede||'').trim()).filter(x=>x&&!es(x)))];
+  const antes=(c.sedes||[]).slice(),quedan=antes.filter(x=>!es(x));
+  const nuevas=[...new Set([...quedan,...propias])];c.sedes=nuevas.length?nuevas:['Principal'];
+  Object.values(S.emps||{}).forEach(e=>{if(e.sede&&es(e.sede)){e.sede=c.sedes.length===1?c.sedes[0]:''}});
+  if(antes.join('|')!==c.sedes.join('|'))try{bitacora('Centros de costo: se quitaron los de Escalautos ('+antes.filter(es).join(', ')+')')}catch(x){}return true}catch(x){console.warn('migSedes1',x);return false}}
 function render(){
-  if(typeof S!=='undefined'&&S&&S.config){let g=false;if(!S.config.migPeso2&&migRevPeso())g=true;if(!S.config.migInvP1&&migInvPagadas())g=true;if(g)saveLocal()}
+  if(typeof S!=='undefined'&&S&&S.config){let g=false;if(!S.config.migSedes1&&migSedes1())g=true;if(!S.config.migPeso2&&migRevPeso())g=true;if(!S.config.migInvP1&&migInvPagadas())g=true;if(g)saveLocal()}
   renderLegal();renderWho();
   if(!['inicio','hor','novedades','nomina','prov','cont','empleados','afil','pila','vac','liq','cert','contratos','th','sst','ps','params'].includes(UI.tab)||!puedeVer(UI.tab))UI.tab=(['inicio','nomina','hor','novedades','prov','empleados','afil','pila','vac','liq','cert','contratos','th','sst'].find(puedeVer))||'params';
   PERM.admin=esAdmin();PERM.cuentas=esAdmin()||!!(ME&&ME.perm&&ME.perm.cuentas);PERM.write=UI.tab==='params'||UI.tab==='inicio'?true:nivel(UI.tab)==='editar';

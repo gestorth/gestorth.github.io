@@ -756,28 +756,23 @@ const tinta=h=>lumin(h)>.42?'#14171f':'#ffffff';
 const TEMAS=[['Azul SER','#1f4fd1','#1f4fd1'],['Morado','#1d3f99','#5a00cf'],['Verde farmacia','#0f8a5f','#0b6b4a'],['Rojo corporativo','#c62828','#9e1f1f'],['Naranja','#e8710a','#c25a00'],['Azul petróleo','#0e6e8c','#0b4f66'],['Grafito','#2f3a4a','#1f2733'],['Vino','#8e1b4f','#6d143c']];
 function colorApp(c){c=c||S.config;return c.colorApp||(MODO==='cliente'?c.colorDoc:'')||'#1f4fd1'}
 const esProdJS=c=>/^9018579[67]8/.test(String((c||{}).nit||'').replace(/\D/g,''))||/productores\s*js/i.test((c||{}).empresa||'');
-function aplicarTema(){const c=S.config||{},a=(MODO==='general'&&!c.colorApp)?'#0284c7':colorApp(c),nav=c.colorNav||(MODO==='general'&&!c.colorApp?'#0ea5e9':a),ni=tinta(nav),claro=ni==='#14171f',st=document.getElementById('temaEmp')||document.head.appendChild(Object.assign(document.createElement('style'),{id:'temaEmp'}));
-  const aD=lumin(a)<.18?mezcla(a,'#ffffff',.38):a,navD=mezcla(nav,'#000000',.35);
-  const nv=(n,ink)=>`--nav-bg:${n};--nav-ink:${ink};--nav-hov:${ink==='#ffffff'?'rgba(255,255,255,.14)':'rgba(0,0,0,.07)'};--nav-sel:${ink==='#ffffff'?'rgba(255,255,255,.24)':'rgba(0,0,0,.1)'};--nav-fill:${ink==='#ffffff'?'rgba(255,255,255,.3)':'rgba(0,0,0,.12)'};`;
-  const L=`--accent:${a};--accent-ink:${tinta(a)};--accent-soft:${mezcla(a,'#ffffff',.87)};${nv(nav,ni)}`,D=`--accent:${aD};--accent-ink:${tinta(aD)};--accent-soft:${mezcla(a,'#171a22',.72)};${nv(navD,tinta(navD))}`;
+function aplicarTema(){const c=S.config||{},a='#2563eb',nav='linear-gradient(180deg,#0ea5e9 0%,#2563eb 62%,#4338ca 100%)',navD='linear-gradient(180deg,#0b6fa0 0%,#1d3f99 62%,#2e2a8a 100%)',st=document.getElementById('temaEmp')||document.head.appendChild(Object.assign(document.createElement('style'),{id:'temaEmp'}));
+  const nv=n=>`--nav-bg:${n};--nav-ink:#ffffff;--nav-hov:rgba(255,255,255,.14);--nav-sel:rgba(255,255,255,.22);--nav-fill:rgba(255,255,255,.3);`;
+  const L=`--accent:${a};--accent-ink:#ffffff;--accent-soft:#e3edff;${nv(nav)}`,D=`--accent:#60a5fa;--accent-ink:#0b1430;--accent-soft:#1c2c4f;${nv(navD)}`;
   document.documentElement.style.removeProperty('--accent');st.textContent=`html:root{${L}}@media (prefers-color-scheme: dark){html:root:not([data-theme="light"]){${D}}}html:root[data-theme="dark"]{${D}}`;
-  if(esProdJS(c))st.textContent+='@media(min-width:1000px){html nav.tabs[role=tablist]{background:linear-gradient(90deg,#1E7A34 0 16.66%,#7CB518 0 33.33%,#FFC61A 0 50%,#F57C00 0 66.66%,#C81D25 0 83.33%,#6A2C91 0) top/100% 6px no-repeat,var(--nav-bg)}}'; // franja con los colores del logo
+  st.textContent+='@media(min-width:1000px){html nav.tabs[role=tablist]{background:linear-gradient(90deg,#22c55e 0 34%,#0ea5e9 0 67%,#ff9f1c 0) top/100% 5px no-repeat,var(--nav-bg)}}button.primary{background:linear-gradient(90deg,#0ea5e9,#2563eb);border-color:#2563eb}'; // colores del logo GTH en todas las empresas
   const t=c.tema||'auto';if(t==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',t);
-  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=nav;void claro}
+  const m=document.querySelector('meta[name=theme-color]');if(m)m.content='#2563eb'}
 function panelColores(){const c=S.config,a=colorApp(c),nav=c.colorNav||a,doc=c.colorDoc||'#1d3f99';
   const sw=(k,t,v,help)=>`<label class="f">${t}<span style="display:flex;gap:8px;align-items:center"><input type="color" data-col="${k}" value="${esc(v)}" style="width:56px;height:36px;padding:2px"><input class="free mono" data-colt="${k}" value="${esc(v)}" style="width:96px"></span>${help?`<small class="status">${help}</small>`:''}</label>`;
   return `<div class="section"><h2 style="margin-bottom:8px">Colores de la empresa</h2><div class="panel" style="padding:14px 16px">
-   <p class="note" style="margin:0 0 10px">Cada empresa tiene sus propios colores. El cambio se ve de inmediato en el menú, los botones, los títulos y, si quiere, en los Excel y documentos.</p>
-   <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">${TEMAS.map(([n,x,y])=>`<button class="free ghost" data-temap="${x}|${y}" title="${n}" style="display:flex;align-items:center;gap:6px;padding:5px 10px"><span style="width:18px;height:18px;border-radius:50%;background:linear-gradient(135deg,${x} 50%,${y} 50%);border:1px solid var(--line)"></span>${n}</button>`).join('')}
-    ${c.logo||MODO!=='cliente'?`<button class="free" id="colLogo">Tomar colores del logo</button>`:''}</div>
-   <div class="grid-form" style="padding:0">
-    ${sw('colorApp','Color principal',a,'Botones, títulos, números y selección')}
-    ${sw('colorNav','Color del menú lateral',nav,'El texto del menú se pone blanco u oscuro según el fondo')}
+   <p class="note" style="margin:0 0 10px">La aplicación usa los colores de GTH (Gestor Talento Humano) en todas las empresas. Aquí puede elegir el color de los encabezados de Excel, Word y PDF de esta empresa.</p>
+      <div class="grid-form" style="padding:0">
     ${sw('colorDoc','Color de Excel y documentos',doc,'Encabezados de tablas en Excel, Word y PDF')}
     <label class="f">Apariencia<select class="free" id="colTema"><option value="auto"${(c.tema||'auto')==='auto'?' selected':''}>Según el computador</option><option value="light"${c.tema==='light'?' selected':''}>Siempre clara</option><option value="dark"${c.tema==='dark'?' selected':''}>Siempre oscura</option></select></label>
    </div>
    <div class="bar" style="margin-top:10px"><button class="free ghost" id="colDocIg">Usar el color principal en Excel y documentos</button><button class="free ghost" id="colReset">Volver a los colores originales</button><span class="grow"></span>
-    <span style="display:flex;gap:6px;align-items:center"><span class="status">Vista previa:</span><span style="background:${esc(nav)};color:${tinta(nav)};padding:5px 10px;border-radius:8px;font-weight:700">Menú</span><span style="background:var(--accent);color:var(--accent-ink);padding:5px 10px;border-radius:8px;font-weight:700">Botón</span><span style="background:${esc(doc)};color:${tinta(doc)};padding:5px 10px;border-radius:8px;font-weight:700">Excel</span></span></div>
+    <span style="display:flex;gap:6px;align-items:center"><span class="status">Vista previa:</span><span style="background:linear-gradient(180deg,#0ea5e9,#2563eb);color:#fff;padding:5px 10px;border-radius:8px;font-weight:700">Menú</span><span style="background:var(--accent);color:var(--accent-ink);padding:5px 10px;border-radius:8px;font-weight:700">Botón</span><span style="background:${esc(doc)};color:${tinta(doc)};padding:5px 10px;border-radius:8px;font-weight:700">Excel</span></span></div>
   </div></div>`}
 function coloresLogo(src){return new Promise(ok=>{const im=new Image();im.onload=()=>{try{const W=72,H=Math.max(1,Math.round(72*im.height/im.width)),cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.drawImage(im,0,0,W,H);const d=x.getImageData(0,0,W,H).data,B={};
     for(let i=0;i<d.length;i+=4){if(d[i+3]<200)continue;const r=d[i],g=d[i+1],b=d[i+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b);if(mx-mn<45||mx<40||mn>225)continue;const k=[r,g,b].map(v=>v>>4).join(',');(B[k]=B[k]||{n:0,s:[0,0,0]}).n++;B[k].s[0]+=r;B[k].s[1]+=g;B[k].s[2]+=b}

@@ -1421,7 +1421,7 @@ function renderHor(){
     <span class="grow"></span>${NHOK()?'<button class="ghost free" id="hTur">Editar turnos</button>':''}<button class="ghost danger" id="hClear">Limpiar semana</button></div>`;
   if(UI.hImp)h+=previewImp();
   if(!emps.length){$('#v-hor').innerHTML=h+`<div class="panel empty"><b>No hay empleados${UI.sede?' en este centro de costo':''}</b>Agréguelos en la pestaña Empleados.</div>`;bindHor();lockUI();return}
-  const tOpts=sel=>[`<option value=""${!sel?' selected':''}>—</option>`,...hTurnos().map(t=>`<option value="${esc(t.code)}"${sel===t.code?' selected':''}>${esc(t.nombre)}</option>`)].join('');
+  const tOpts=sel=>`<option value=""${!sel?' selected':''}>—</option>${hOptsTurno(sel,'')}`;
   const cOpts=sel=>{const cust=RX_HH.test(sel||''),op=(v,c,n)=>`<option value="${esc(v)}" data-c="${esc(c)}" data-n="${esc(n)}"${sel===v?' selected':''}>${esc(sel===v?c:n)}</option>`;
     return [`<option value=""${!sel?' selected':''}>—</option>`,...gruposTurnos().map(([g,L])=>`<optgroup label="${esc(g)}">${L.map(t=>op(t.code,t.code,t.nombre)).join('')}</optgroup>`),`<optgroup label="Novedades">${HCOD.map(([k,n])=>op(k,k,n)).join('')}</optgroup>`,`<option value="*"${cust?' selected':''}>Otro… (horario a mano)</option>`].join('')};
   const bg=c=>{const t=hTurno(c);if(t)return `color-mix(in srgb, ${t.color} 28%, var(--surface))`;if(c==='D')return 'var(--paper)';if(c==='V'||c==='L')return 'var(--accent-soft)';if(c&&esHCod(c))return 'var(--bad-soft)';if(RX_HH.test(c||''))return 'color-mix(in srgb, #8a6fd1 22%, var(--surface))';return 'var(--surface)'};
@@ -1432,7 +1432,7 @@ function renderHor(){
     const fila=(w.asig&&w.asig[e.id])||{t:'',alm:'',dd:-1,c:['','','','','','','']},o=valorSemana(e,L);['min','ext'].forEach(k=>TT[k]+=o[k]);if(!e.sinRecDF)TT.df+=o.df;
     h+=`<tr><td class="emp sticky"><b>${esc(e.nombre)}</b><span>${esc(e.cargo||'')}</span>${selSede(e)}</td>
       <td><select data-e="${e.id}" data-k="t" aria-label="${esc(e.nombre)}: turno de la semana">${tOpts(fila.t)}</select></td>
-      <td><input class="t" data-e="${e.id}" data-k="alm" value="${esc(fila.alm||'')}" placeholder="${esc((hTurno(fila.t)||{}).almH||'12:00-13:00')}" aria-label="${esc(e.nombre)}: almuerzo" style="min-width:104px" title="Hora de almuerzo, por ejemplo 13:00-14:00"></td>
+      <td><input class="t" data-e="${e.id}" data-k="alm" value="${esc(fila.alm?fila.alm.split('-').map(hCorta).join('-'):'')}" placeholder="${esc(((hTurno(fila.t)||{}).almH||'12:00-13:00').split('-').map(hCorta).join('-'))}" aria-label="${esc(e.nombre)}: almuerzo" style="min-width:104px" title="Hora de almuerzo, por ejemplo 1pm-2pm"></td>
       <td><select data-e="${e.id}" data-k="dd" aria-label="${esc(e.nombre)}: día de descanso"><option value="-1">Ninguno</option>${diasW().map((d,i)=>`<option value="${i}"${fila.dd===i?' selected':''}>${d}</option>`).join('')}</select></td>`;
     hDiasX(dias).forEach((f,i)=>{const FL=i<7?fila:hSig(L,e.id),code=FL.c[i%7]||'',ms=hMin(FL,f,code),cust=RX_HH.exec(code);
       h+=`<td data-dw="${dow(f)}" class="cell${code==='D'?' rest':''}"><select data-e="${e.id}" data-i="${i}" aria-label="${esc(e.nombre)} ${diasW()[i]} ${fd(f)}" style="--cbg:${bg(code)}" title="${esc(hTexto(code,f))}">${cOpts(code)}</select>${cust?`<span style="display:flex;gap:2px;margin-top:3px"><input type="time" data-e="${e.id}" data-i="${i}" data-p="0" value="${cust[1].padStart(5,'0')}" style="padding:2px;font-size:.72rem;min-width:0;width:50%" aria-label="Entrada"><input type="time" data-e="${e.id}" data-i="${i}" data-p="1" value="${cust[2].padStart(5,'0')}" style="padding:2px;font-size:.72rem;min-width:0;width:50%" aria-label="Salida"></span>`:''}<span class="h">${(()=>{const r=hRango(code,f);return r&&!RX_HH.test(code)?`<b class="hr">${hCorta(r.i)} – ${hCorta(r.f)}</b>`:''})()}${(()=>{const r=hRango(code,f);return r&&r.t?esc(r.t.nombre)+' · ':r&&r.s?esc(r.s)+' · ':''})()}${ms.length?hrs(ms.length)+' h':(code&&esHCod(code)&&code!=='D'?esc(HCOD_TXT[code].toLowerCase()):'')}${trabDesc(fila,i)?'<br><b style="color:var(--bad)">trabajó su descanso</b>':''}</span></td>`});
@@ -1621,7 +1621,7 @@ const GRUPOS_H=[['dir','Directivos',['DI','A1','A2','A3']],['pas','Paseo Villa d
 const RX_ADMH=/aux(iliar)?\.? ?adm|asist(ente)?\.? ?adm|administrativ|contab|tecnolog|marketing|disen|seguros|servicios generales|talento humano|recursos humanos/;
 function grupoH(e){const s=nrm(e.sede||''),c=nrm(e.cargo||'');if(e.hGrupo)return e.hGrupo;if(/directiv/.test(s)||/^(director|directora|gerente|subgerente)\b/.test(c))return 'dir';if(/rotativ|administr/.test(s)||RX_ADMH.test(c))return 'otr';if(/taller/.test(s))return 'tal';if(/morato/.test(s))return 'mor';if(/outlet/.test(s))return 'out';if(/paseo/.test(s))return 'pas';if(!s&&/gerente|director/.test(c))return 'dir';return 'otr'}
 /* turno de la semana: en Escalautos solo apertura, intermedio y cierre de cada sede, más vacaciones e incapacidad */
-const HT_NOV={V:'Vacaciones',I:'Incapacidad'};
+const HT_NOV={V:'Vacaciones',I:'Incapacidad EPS',IL:'Incapacidad ARL',L:'Licencia o permiso remunerado',X:'Licencia o permiso no remunerado'};
 const hEsAIC=t=>/^(apertura|intermedio|cierre)\b/.test(nrm(t.nombre||''));
 function hTurnosSel(){return esEscalautos()?hTurnos().filter(hEsAIC):hTurnos()}
 function hTurnoNom(c){return HT_NOV[c]||((hTurno(c)||{}).nombre)||''}
@@ -1813,9 +1813,10 @@ function bindHor(){
   $('#hPrev').onclick=()=>{UI.hw=addDays(UI.hw,-7);saveUI();re()};$('#hNext').onclick=()=>{UI.hw=addDays(UI.hw,7);saveUI();re()};$('#hHoy').onclick=()=>{UI.hw=lunesDe(todayCO());saveUI();re()};
   const L=UI.hw;
   document.querySelectorAll('#v-hor select[data-k],#v-hor input[data-k]').forEach(x=>x.onchange=()=>{const f=hSet(L,x.dataset.e),k=x.dataset.k;
-    if(k==='t'){f.t=x.value;if(f.c.every(c=>!c)&&f.dd<0){const prev=hFila(x.dataset.e,addDays(L,-7));if(prev&&prev.dd>=0)f.dd=prev.dd}hGen(f);if(!f.alm&&hTurno(f.t))f.alm=hTurno(f.t).almH||''}
+    if(k==='t'&&(HT_NOV[x.value]||HT_NOV[f.t])){hfAplTurno(L,x.dataset.e,x.value);if(!HT_NOV[x.value]){hGen(f);if(!f.alm&&hTurno(f.t))f.alm=hTurno(f.t).almH||''}}
+    else if(k==='t'){f.t=x.value;if(f.c.every(c=>!c)&&f.dd<0){const prev=hFila(x.dataset.e,addDays(L,-7));if(prev&&prev.dd>=0)f.dd=prev.dd}hGen(f);if(!f.alm&&hTurno(f.t))f.alm=hTurno(f.t).almH||''}
     else if(k==='dd'){f.dd=+x.value;hGen(f)}
-    else if(k==='alm'){const v=x.value.replace(/\s/g,'').replace(/^(\d):/,'0$1:');if(v&&!RX_HH.test(v)){toast('Escriba el almuerzo así: 13:00-14:00');x.value=f.alm||'';return}f.alm=v}
+    else if(k==='alm'){const v=x.value.trim()?hhParse(x.value,false):'';if(v===null){toast('Escriba el almuerzo así: 1pm-2pm o 12:30pm-1:30pm');x.value=f.alm?f.alm.split('-').map(hCorta).join('-'):'';return}f.alm=v}
     hGuardar(L);re()});
   document.querySelectorAll('#v-hor td.cell select').forEach(s=>{const lar=()=>[...s.options].forEach(o=>{if(o.dataset.n)o.textContent=o.dataset.n}),cor=()=>{const o=s.selectedOptions[0];if(o&&o.dataset.c)o.textContent=o.dataset.c};s.addEventListener('mousedown',lar);s.addEventListener('focus',lar);s.addEventListener('keydown',lar);s.addEventListener('blur',()=>{lar();cor()});s.addEventListener('change',()=>{lar();cor()})});
   document.querySelectorAll('#v-hor td.cell select').forEach(s=>s.onchange=()=>{const i0=+s.dataset.i,LL=i0>6?addDays(L,7):L,f=hSet(LL,s.dataset.e),i=i0%7;
@@ -1870,7 +1871,7 @@ function hx_codCelda(v,turno,f){
   if(s.includes('trabaja')){if((dow(f)===0||festivo(f))&&domHC())return domHC();return turno||'10:00-17:00'}
   return '';
 }
-function hx_turnoDeTexto(v){const s=nrm(v);if(!s)return '';if(/^vacacion/.test(s))return 'V';if(/^incapacidad/.test(s))return 'I';const T=hTurnos();const t=T.find(x=>nrm(x.nombre)===s)||T.find(x=>nrm(x.code)===s)||T.find(x=>s.includes(nrm(x.nombre))||nrm(x.nombre).includes(s));return t?t.code:''}
+function hx_turnoDeTexto(v){const s=nrm(v);if(!s)return '';if(/^vacacion/.test(s))return 'V';if(/^incapacidad/.test(s))return /arl|laboral/.test(s)?'IL':'I';if(/^(licencia|permiso)/.test(s))return /no remun/.test(s)?'X':'L';const T=hTurnos();const t=T.find(x=>nrm(x.nombre)===s)||T.find(x=>nrm(x.code)===s)||T.find(x=>s.includes(nrm(x.nombre))||nrm(x.nombre).includes(s));return t?t.code:''}
 function hx_empDeNombre(n){const tk=nrm(n).split(' ').filter(x=>x.length>1||true).filter(Boolean);if(!tk.length)return '';
   const c=empAll().filter(e=>{const et=nrm(e.nombre).split(' ').filter(Boolean),inc=(A,B)=>A.every(t=>B.some(x=>x===t||(t.length<=2&&x.startsWith(t))));return inc(tk,et)||(et.length>=3&&inc(et,tk))});
   if(c.length===1)return c[0].id;const act=c.filter(e=>e.activo!==false);if(act.length===1)return act[0].id;

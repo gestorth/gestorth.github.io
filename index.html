@@ -5281,17 +5281,29 @@ async function pdfMembrete(doc){const cm=v=>v*72/2.54;let d=disenoDe('cert');if(
   const m=String(d.data).match(/^data:image\/(png|jpe?g);base64,(.*)$/);if(!m)return null;let im;try{im=m[1]==='png'?await doc.embedPng(fromB64(m[2])):await doc.embedJpg(fromB64(m[2]))}catch(e){return null}
   return {im,top:792-cm(+d.mt||3.6),bot:cm(+d.mb||4.6),izq:cm(+d.mi||3),der:d.auto?cm(1.6):cm(+d.mi||3)}}
 const firmaNombre=()=>{const c=S.config;return {n:(c.firmante||c.repLegal||'').toUpperCase(),cg:c.cargoFirmante||(c.repLegal?'Representante legal':'Talento humano')}};
+/* paz y salvo: áreas que firman según el cargo */
+const PYS_CARGO={
+ 'Auxiliar administrativo y contable':[['Contador / revisor','Causaciones, conciliaciones bancarias, cierre del mes e impuestos al día o con sus pendientes en el acta'],['Gerencia – bancos','Tokens, chequeras, pagos programados y acceso a portales bancarios entregados o desactivados'],['Programas y plataformas','Usuarios de Siigo, DIAN, operador PILA, bancos y facturación electrónica desactivados o trasladados'],['Nómina y seguridad social','Novedades, planilla, incapacidades por cobrar y liquidaciones en trámite entregadas']],
+ 'Compras':[['Dirección de compras','Negociaciones abiertas, vehículos con oferta aceptada y peritajes pedidos entregados'],['Tesorería','Anticipos a vendedores o proveedores legalizados'],['Documentación de vehículos','Carpetas, traspasos, improntas y paz y salvos de vehículos en trámite entregados']],
+ 'Peritaje':[['Jefe de peritaje / compras','Peritajes con informe cargado y citas programadas entregadas'],['Herramientas','Escáner, medidor de pintura y equipos de diagnóstico devueltos en buen estado']],
+ 'Comercial':[['Dirección comercial','Negocios en trámite, cotizaciones y base de clientes entregados'],['Cartera','Clientes con saldos, separaciones o anticipos conciliados'],['Comisiones','Comisiones causadas y pagadas conciliadas; pendientes relacionados'],['Aseguradoras / plataformas','Códigos y claves de asesor desactivados o trasladados']],
+ 'Dirección':[['Socios / junta','Poderes revocados, firmas registradas en bancos actualizadas y decisiones pendientes entregadas'],['Contabilidad','Tarjetas corporativas, gastos y anticipos legalizados']],
+ 'Tecnología':[['Gerencia','Contraseñas de administrador, dominios, hosting, licencias y copias de seguridad entregados']],
+ 'Mercadeo':[['Gerencia','Cuentas de redes sociales y de pauta transferidas a la empresa; campañas y medios de pago entregados']],
+ 'Servicios generales':[['Administración','Llaves de las instalaciones e inventario de insumos entregados']],
+ 'Administrativo':[['Gerencia','Agenda, correspondencia, archivo y caja menor entregados']]};
+function pysAreas(e){const a=actaCargo(e).area;return [['Jefe inmediato','Entrega del cargo según el acta de entrega firmada, funciones, informes y pendientes'],...(PYS_CARGO[a]||[]),['Sistemas / tecnología','Equipo de cómputo, celular, SIM, correo corporativo, usuarios y accesos'],['Almacén / dotación','Dotación, uniformes, elementos de protección, herramientas, llaves y carné'],['Contabilidad / tesorería','Préstamos, anticipos, caja menor, tarjetas y cuentas por cobrar'],['Talento humano','Acta de entrega firmada, examen médico de egreso y documentos del retiro']]}
 async function wordPazSalvo(e){FONT_ACT=fuenteDe('ctr');try{const c=S.config,o={sz:20},H={fill:DS(),b:true,sz:19},T={fill:DC(),color:'FFFFFF',b:true,sz:19},F=firmaNombre();
   let b=wP(wR('PAZ Y SALVO DE RETIRO',{b:true,sz:26}),{jc:'center',after:40})+wP(wR(`${(c.empresa||'').toUpperCase()} · NIT ${c.nit||''}`,{sz:18,color:'555B66'}),{jc:'center',after:200});
   b+=wTbl([[{t:'Trabajador',...H},{t:e.nombre||'',b:true,span:3}],[{t:docC(e),...H},cedula(e.doc||''),{t:'Cargo',...H},e.cargo||''],[{t:'Área / sede',...H},e.sede||'',{t:'Motivo del retiro',...H},e.motivoRetiro||''],[{t:'Fecha de ingreso',...H},fCorta(e.ingreso||''),{t:'Fecha de retiro',...H},fCorta(e.retiro||'')]],[1900,2519,1900,2519])+wP('',{after:160});
-  b+=wP(wR('Las siguientes áreas certifican que el trabajador entregó los elementos, documentos y pendientes a su cargo:',o),{jc:'both',after:120});
-  const A=[['Jefe inmediato','Entrega del cargo, funciones, informes y pendientes'],['Sistemas / tecnología','Equipo de cómputo, celular, SIM, correo, claves y accesos'],['Almacén / dotación','Dotación, uniformes, herramientas, llaves y carné'],['Contabilidad / tesorería','Préstamos, anticipos, caja menor y cuentas por cobrar'],['Talento humano','Documentos, examen de egreso y entrega de carné'],['Otro','']];
-  b+=wTbl([[{t:'ÁREA',...T},{t:'ELEMENTOS O PENDIENTES',...T},{t:'¿A PAZ Y SALVO?',...T,jc:'center'},{t:'NOMBRE Y FIRMA DEL RESPONSABLE',...T}],...A.map(([a,d])=>[{t:a,b:true,sz:19},{t:d,sz:18},{t:'SÍ ☐   NO ☐',jc:'center',sz:18},{t:' ',sz:18}])],[1900,3000,1500,2438])+wP('',{after:120});
+  b+=wP(wR(`Las siguientes áreas certifican que ${femDe(e)?'la trabajadora':'el trabajador'} entregó los elementos, documentos y pendientes a su cargo, de acuerdo con el acta de entrega del cargo${actaCargo(e).area?' ('+actaCargo(e).area.toLowerCase()+')':''}:`,o),{jc:'both',after:120});
+  const A=pysAreas(e);
+  b+=wTbl([[{t:'ÁREA',...T},{t:'ELEMENTOS O PENDIENTES',...T},{t:'¿A PAZ Y SALVO?',...T,jc:'center'},{t:'NOMBRE Y FIRMA DEL RESPONSABLE',...T}],...A.map(([a,d])=>[{t:a,b:true,sz:17},{t:d,sz:16},{t:'SÍ ☐  NO ☐',jc:'center',sz:16},{t:' ',sz:16}])],[1750,3850,1150,2088])+wP('',{after:120});
   b+=wP(wR('Valores pendientes que el trabajador autoriza descontar de su liquidación: $ ____________________  Concepto: ________________________________',o),{after:160});
-  b+=wP(wR('Con la firma del presente documento, las partes certifican que el trabajador se encuentra a paz y salvo con las áreas relacionadas, salvo los valores pendientes aquí anotados.',o),{jc:'both',after:200});
+  b+=wP(wR(`Con la firma del presente documento, las partes certifican que ${femDe(e)?'la trabajadora':'el trabajador'} se encuentra a paz y salvo con las áreas relacionadas, salvo los valores pendientes aquí anotados.`,o),{jc:'both',after:200});
   b+=wP(wR(`${c.ciudad||'Bogotá'}, ${fechaLarga(todayCO())}`,o),{after:esProdJS(c)?260:560});
   b+=wTbl([[{t:'______________________________'},{t:'______________________________'}],[{t:(e.nombre||'').toUpperCase(),b:true},{t:F.n||(c.empresa||'').toUpperCase(),b:true}],[docC(e)+' '+cedula(e.doc||''),F.n?F.cg:'NIT '+(c.nit||'')],['Trabajador',(c.empresa||'').toUpperCase()]].map(r=>r.map(x=>typeof x==='object'?{...x,sz:19}:{t:x,sz:19})),[4419,4419],{noBorder:true});
-  if(esProdJS(c))b=b.replace(/w:after="(\d+)"/g,(m,v)=>`w:after="${Math.round(v*.4)}"`).replace(/w:line="264"/g,'w:line="240"'); // que quepa en una hoja con la firma
+  if(esProdJS(c)||A.length>6)b=b.replace(/w:after="(\d+)"/g,(m,v)=>`w:after="${Math.round(v*(A.length>6?.25:.4))}"`).replace(/w:line="264"/g,'w:line="240"'); // que quepa en una hoja con la firma
   await generarDocx(b,'Paz y salvo',nomDoc('Paz y salvo',e.nombre)+'.docx','ctr')}finally{FONT_ACT=null}}
 async function wordAutDesc(e,items){FONT_ACT=fuenteDe('ctr');try{const c=S.config,o={sz:21},T={fill:DC(),color:'FFFFFF',b:true,sz:19};
   const L=(items||[]).filter(x=>+x.v>0),tot=L.reduce((a,x)=>a+(+x.v||0),0),fem=typeof femDe==='function'&&femDe(e);
@@ -5358,7 +5370,7 @@ function panelDocsRet(e){
     ${fila('liq','2. Liquidación',b('liq','PDF',1)+b('liqW','Word'),'Con los valores de la liquidación guardada o, si no la ha guardado, la que propone la app.')}
     ${fila('cert','3. Certificación laboral',b('cert','Word',1),'Indica que laboró hasta la fecha de retiro.')}
     ${fila('ces','4. Autorización de retiro de cesantías',b('ces','PDF',ca.ok)+b('cesW','Word'),ca.txt)}
-    ${fila('pys','5. Paz y salvo',(PYS_TPL.length>100?b('pys','Formato con datos'):b('pysW','Formato con datos (Word)'))+up('pys'),'Descargue el formato, hágalo diligenciar y adjúntelo firmado.')}
+    ${fila('pys','5. Paz y salvo',b('pysW','Formato según el cargo (Word)',1)+(PYS_TPL.length>100?b('pys','Formato anterior (PDF)'):'')+up('pys'),'Las áreas que firman cambian según el cargo y se apoya en el acta de entrega. Hágalo firmar y adjúntelo.')}
     ${fila('apo','6. Certificación de aportes (últimos 3 meses)',up('apo'),'Se descarga del operador de la planilla (PILA) y se adjunta aquí.')}
     ${fila('aut','7. Autorización de descuento',b('autW','Word',1)+up('aut'),'Para préstamos, anticipos, dotación no devuelta u otros valores. Sale con los descuentos de la liquidación; si no hay, con espacios para llenar a mano.')}
    ${fila('ent','8. Acta de entrega del cargo y de pendientes',b('entW','Word',1)+up('ent'),`Lista según el cargo${(()=>{const a=actaCargo(e).area;return a?` (formato de ${a.toLowerCase()})`:''})()}: funciones, documentos, equipos, accesos y dinero. Se firma con quien recibe y se adjunta firmada.`)}
@@ -5395,7 +5407,7 @@ function bindDocsRet(e){
     try{window.guardarArchivo=async(nm,blob)=>{zip.file(String(nm).replace(/_+/g,' '),blob);n++;return true};
       for(const k of ['acep','liq','cert',...(cesAplica(e).ok?['ces']:[])])await gen(k);if(!R.entFile)await gen('entW');else{try{zip.file(R.entFile.n,await rdLeer(e,'ent'));n++}catch(x){}}
       for(const k of ['pys','apo']){const a=R[k+'File'];if(a){try{zip.file(a.n,await rdLeer(e,k));n++}catch(x){}}}
-      if(!R.pysFile)await gen(PYS_TPL.length>100?'pys':'pysW');
+      if(!R.pysFile)await gen('pysW');
     }finally{window.guardarArchivo=orig;b.disabled=false;b.textContent='Descargar todos (.zip)'}
     if(!n){toast('No se generó ningún documento');return}
     await guardarArchivo(nomDoc('Documentos de retiro',e.nombre)+'.zip',await zip.generateAsync({type:'blob'}));

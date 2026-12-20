@@ -1061,6 +1061,14 @@ function migInvPagadas(){try{const c=S.config;if(!c||c.migInvP1||!String(c.nit||
       prDeFila(f,c);f.N={...(f.N||{}),obs:'Valores pagados según el Excel de la empresa'}})});
   c.migInvP1=true;try{bitacora('Nóminas oct–dic 2026: se dejaron exactamente como se pagaron'+(rep.length?' · sin encontrar: '+rep.join(', '):''))}catch(x){}return true}catch(x){console.warn('migInvPagadas',x);return false}}
 
+/* carga única de horarios enviados (los datos solo van en la copia privada de la app de la empresa) */
+const HOR_IMP_ID='',HOR_IMP=[];
+function migHorImp(){try{const c=S.config;if(!HOR_IMP.length||c.migHorImp===HOR_IMP_ID||!esEscalautos())return false;c.migHorImp=HOR_IMP_ID;
+  const toc=new Set(),sin=new Set();let n=0;
+  HOR_IMP.forEach(([L,nom,tt,al,ddT,...D])=>{const id=hx_empDeNombre(nom);if(!id){sin.add(nom);return}const t=hx_turnoDeTexto(tt),alm=hx_parseRango(al)||'',dd=DIASLL.findIndex(y=>nrm(ddT).startsWith(y)),fila=hSet(L,id);
+    D.forEach((v,i)=>{const f=addDays(L,i),code=hx_codCelda(v,t,f);if(code){fila.c[i]=code;n++}});if(t)fila.t=t;if(alm)fila.alm=alm;fila.dd=dd;toc.add(L)});
+  toc.forEach(hGuardar);try{bitacora(`Horarios cargados (${HOR_IMP_ID}): ${n} días en ${toc.size} semanas${sin.size?' · sin reconocer: '+[...sin].join(', '):''}`)}catch(x){}
+  setTimeout(()=>toast(`Se cargaron los horarios enviados: ${n} días en ${toc.size} semanas${sin.size?'. No reconocí: '+[...sin].join(', '):''}`),1500);return true}catch(x){console.warn('migHorImp',x);return false}}
 /* Escalautos: cuentas de su plan de cuentas en Siigo (pasivos de prestaciones a 10 dígitos y parafiscales en una sola cuenta) */
 function migPucEsc(){try{const c=S.config;if(!c||c.migPucEsc1)return false;c.migPucEsc1=true;if(!String(c.nit||'').replace(/\D/g,'').startsWith('901594919'))return true;
   c.contPUC=c.contPUC||{};const P={pCes:['2510100101','Cesantías'],pInt:['2510100201','Intereses sobre cesantías'],pVac:['2510100301','Vacaciones'],pPrima:['2510100401','Prima de servicios'],eps:['23700501','Aportes a entidades promotoras de salud EPS'],arl:['23700601','Aporte a administradoras de riesgos profesionales, ARL'],ccf:['23701001','Aportes al ICBF, SENA y cajas de compensación'],icbf:['23701001','Aportes al ICBF, SENA y cajas de compensación'],sena:['23701001','Aportes al ICBF, SENA y cajas de compensación'],afp:['23803001','Fondos de cesantías y/o pensiones'],banco:['11100501','Moneda nacional']};
@@ -1075,7 +1083,7 @@ function migSedes1(){try{const c=S.config;if(!c||c.migSedes1)return false;c.migS
   Object.values(S.emps||{}).forEach(e=>{if(e.sede&&es(e.sede)){e.sede=c.sedes.length===1?c.sedes[0]:''}});
   if(antes.join('|')!==c.sedes.join('|'))try{bitacora('Centros de costo: se quitaron los de Escalautos ('+antes.filter(es).join(', ')+')')}catch(x){}return true}catch(x){console.warn('migSedes1',x);return false}}
 function render(){
-  if(typeof S!=='undefined'&&S&&S.config){let g=false;if(!S.config.migSedes1&&migSedes1())g=true;if(!S.config.migPeso2&&migRevPeso())g=true;if(!S.config.migInvP1&&migInvPagadas())g=true;if(!S.config.migPucEsc1&&migPucEsc())g=true;if(g)saveLocal()}
+  if(typeof S!=='undefined'&&S&&S.config){let g=false;if(!S.config.migSedes1&&migSedes1())g=true;if(!S.config.migPeso2&&migRevPeso())g=true;if(!S.config.migInvP1&&migInvPagadas())g=true;if(!S.config.migPucEsc1&&migPucEsc())g=true;if(HOR_IMP.length&&S.config.migHorImp!==HOR_IMP_ID&&migHorImp())g=true;if(g)saveLocal()}
   try{if(UI.sede&&!sedesLista().includes(UI.sede))UI.sede=''}catch(x){} // filtro de centro de costo que no existe en esta empresa: mostrar todos
   renderLegal();renderWho();
   if(!['inicio','hor','novedades','nomina','prov','cont','empleados','afil','pila','vac','liq','cert','contratos','th','sst','ps','params'].includes(UI.tab)||!puedeVer(UI.tab))UI.tab=(['inicio','nomina','hor','novedades','prov','empleados','afil','pila','vac','liq','cert','contratos','th','sst'].find(puedeVer))||'params';

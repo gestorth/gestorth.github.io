@@ -1095,7 +1095,8 @@ function migSedes1(){try{const c=S.config;if(!c||c.migSedes1)return false;c.migS
   Object.values(S.emps||{}).forEach(e=>{if(e.sede&&es(e.sede)){e.sede=c.sedes.length===1?c.sedes[0]:''}});
   if(antes.join('|')!==c.sedes.join('|'))try{bitacora('Centros de costo: se quitaron los de Escalautos ('+antes.filter(es).join(', ')+')')}catch(x){}return true}catch(x){console.warn('migSedes1',x);return false}}
 function render(){
-  if(typeof S!=='undefined'&&S&&S.config){let g=false;if(!S.config.migSedes1&&migSedes1())g=true;if(!S.config.migPeso2&&migRevPeso())g=true;if(!S.config.migInvP1&&migInvPagadas())g=true;if(!S.config.migPucEsc1&&migPucEsc())g=true;if((Object.keys(PRIMA_PAG_IMP).length||PRIMA_PAG_FIX.length)&&migPrimaPag())g=true;if(HOR_IMP.length&&migHorImp())g=true;if(g)saveLocal()}
+  if(typeof S!=='undefined'&&S&&S.config){let g=false;if(!S.config.migSedes1&&migSedes1())g=true;if(!S.config.migPeso2&&migRevPeso())g=true;if(!S.config.migInvP1&&migInvPagadas())g=true;if(!S.config.migPucEsc1&&migPucEsc())g=true;if(!S.config.migFirm1){S.config.migFirm1=true;if(!esEscalautos()&&/SABOGAL/i.test(S.config.firmante||'')){S.config.firmante=S.config.repLegal||'';S.config.cargoFirmante=S.config.repLegal?(S.config.cargoRep||'Representante Legal'):''}g=true} // el firmante de Escalautos no va en otras empresas
+if((Object.keys(PRIMA_PAG_IMP).length||PRIMA_PAG_FIX.length)&&migPrimaPag())g=true;if(HOR_IMP.length&&migHorImp())g=true;if(g)saveLocal()}
   try{if(UI.sede&&!sedesLista().includes(UI.sede))UI.sede=''}catch(x){} // filtro de centro de costo que no existe en esta empresa: mostrar todos
   renderLegal();renderWho();
   if(!['inicio','hor','novedades','nomina','prov','cont','empleados','afil','pila','vac','liq','cert','contratos','th','sst','ps','params'].includes(UI.tab)||!puedeVer(UI.tab))UI.tab=(['inicio','nomina','hor','novedades','prov','empleados','afil','pila','vac','liq','cert','contratos','th','sst'].find(puedeVer))||'params';

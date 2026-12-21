@@ -3669,7 +3669,7 @@ function evPPBind(){const d=$('#evPPd');if(!d)return;d.ontoggle=()=>{EVV.ppOpen=
 /* ===================== vista: empleados ===================== */
 function renderEmps(){
   const c=S.config,e=UI.editEmp?S.emps[UI.editEmp]||{}:{},cu=UI.editEmp?cuenta(UI.editEmp):{},isNew=!UI.editEmp;
-  let h=empBusHTML()+renderImport()+`<div class="bar section"><h2 class="grow">${isNew?'Agregar empleado':'Editar · '+esc(e.nombre)}</h2>${isNew?'':'<button class="ghost free" id="eCancel">Cancelar edición</button>'}</div>
+  let h=empBusHTML()+renderImport()+dupPanel('emp')+`<div class="bar section"><h2 class="grow">${isNew?'Agregar empleado':'Editar · '+esc(e.nombre)}</h2>${isNew?'':'<button class="ghost free" id="eCancel">Cancelar edición</button>'}</div>
   <form class="panel grid-form" id="eForm">
     <label class="f">Nombre completo<input id="eNom" required value="${esc(e.nombre||'')}"></label>
     <label class="f">Sexo (para las cartas)<select id="eSx"><option value="">Según el nombre${e.nombre?' ('+(femDe({nombre:e.nombre})?'mujer':'hombre')+')':''}</option><option value="F"${/^f/i.test(e.sexo||'')?' selected':''}>Mujer</option><option value="M"${/^m(?!u)/i.test(e.sexo||'')?' selected':''}>Hombre</option></select></label>
@@ -3752,7 +3752,7 @@ function renderEmps(){
     alimentarListas(S.emps[id],S.cuentas[id]);
     if(reintDe){const o=S.emps[reintDe];S.emps[id].reintegroDe=reintDe;S.emps[id].vinculoAnt={ingreso:o.ingreso||'',retiro:o.retiro||'',cargo:o.cargo||''};S.emps[id].contrato='';try{bitacora(`Reintegro de ${nom}: nueva vinculación desde el ${fCorta(S.emps[id].ingreso)} (la anterior terminó el ${fCorta(o.retiro)})`)}catch(x){}}
     persist('emp',id);const vid=UI.editEmp;if(reintDe){UI.editEmp=null;CTU.eid=id;UI.tab='contratos';render();toast(`Reintegro guardado: ${nom} con ingreso el ${fCorta(S.emps[id].ingreso)}. Genere aquí su contrato nuevo.`);return}toast(salMsg||(UI.editEmp?'Cambios guardados':'Empleado guardado'));UI.editEmp=null;renderEmps();if(UI.empVolver!=null&&vid){UI.empVolver=null;empIrFila(vid)}};
-  const ec=$('#eCancel');if(ec)ec.onclick=()=>{const vid=UI.editEmp;UI.editEmp=null;renderEmps();if(UI.empVolver!=null&&vid){UI.empVolver=null;empIrFila(vid)}};empBusBind();
+  dupBind();const ec=$('#eCancel');if(ec)ec.onclick=()=>{const vid=UI.editEmp;UI.editEmp=null;renderEmps();if(UI.empVolver!=null&&vid){UI.empVolver=null;empIrFila(vid)}};empBusBind();
   hvcBind('emp',renderEmps);
   $('#eFil').onchange=ev=>{UI.sede=ev.target.value;saveUI();renderEmps()};
   document.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>{UI.empVolver=scrollY;UI.editEmp=b.dataset.ed;renderEmps();$('#eForm').scrollIntoView({block:'start'})});
@@ -7413,7 +7413,7 @@ function psVistaLista(){const L=psAll(),act=L.filter(p=>!p.retirado),ret=L.filte
   let h=`<p class="note" style="margin-top:0">Asesores comerciales vinculados por contrato de prestación de servicios. No entran en la nómina, las prestaciones ni la planilla de empleados: aquí se llevan sus documentos, su contrato, sus ventas, sus honorarios y su seguridad social como independientes.</p>
   <div class="bar"><select class="free" id="psF"><option value="act"${PSV.filtro==='act'?' selected':''}>Activos (${act.length})</option><option value="ret"${PSV.filtro==='ret'?' selected':''}>Retirados (${ret.length})</option><option value="todos"${PSV.filtro==='todos'?' selected':''}>Todos (${L.length})</option></select>
    <input class="free" id="psQ" placeholder="Buscar por nombre, cédula o equipo" value="${esc(PSV.q)}" style="min-width:240px"><span class="grow"></span>
-   ${PERM.write?`<button class="free primary" id="psNew">Agregar prestador</button><label class="free" style="cursor:pointer"><input type="file" id="psImp" accept=".xlsx,.xls" hidden><span class="btn" style="display:inline-block;border:1px solid var(--line);border-radius:7px;padding:7px 12px;background:var(--surface)">Importar listado de Excel</span></label>`:''}<button class="free" id="psXls">Descargar listado (Excel)</button></div>`+hvcPanel('ps')+(PSV.nuevo?psNuevoForm():'');
+   ${PERM.write?`<button class="free primary" id="psNew">Agregar prestador</button><label class="free" style="cursor:pointer"><input type="file" id="psImp" accept=".xlsx,.xls" hidden><span class="btn" style="display:inline-block;border:1px solid var(--line);border-radius:7px;padding:7px 12px;background:var(--surface)">Importar listado de Excel</span></label>`:''}<button class="free" id="psXls">Descargar listado (Excel)</button></div>`+hvcPanel('ps')+dupPanel('ps')+(PSV.nuevo?psNuevoForm():'');
   if(PSV.imp)h+=`<div class="alert info">${PSV.imp}</div>`;
   if(!L.length)return h+`<div class="panel empty"><b>Todavía no hay prestadores</b>Use «Importar listado de Excel» con el archivo «Datos Asesores Freelance» (trae el listado de activos y retirados y el historial de seguridad social de cada mes) o agréguelos uno por uno.</div>`;
   const nd=p=>{const ds=p.docs||[];return PS_DOCS.filter(t=>ds.some(d=>d.tipo===t)).length};
@@ -7511,6 +7511,20 @@ async function wordActaRetiroPS(p){const E=psEmp(),R_=psFirmaRep(),r=psRT(p),mes
   b+=wTbl([[{t:'______________________________'},{t:'______________________________'}],[{t:R_.n,b:true},{t:p.nombre,b:true}],[{t:'Contratante'},{t:'Contratista'}],[{t:'NIT '+E.nit},{t:(p.tipoDoc||'CC')+' '+cedula(p.doc)}]],[4419,4419],{noBorder:true});
   await docTH(b,'Acta de terminación y liquidación final',`ACTA_TERMINACION_${slug(p.nombre)}.docx`)}
 function psNuevo(o){const d=psD(),id='p'+Math.random().toString(36).slice(2,9);d.lista[id]={id,nombre:'',tipoDoc:'CC',doc:'',docs:[],ctrs:[],ssModo:'desc',retModo:'383',arlClase:'I',...o,id};return d.lista[id]}
+/* revisión de personas repetidas (misma cédula o mismo nombre) entre empleados y prestadores */
+function dupGrupos(){const dk=x=>String(x.doc||'').replace(/\D/g,''),nk=x=>nrm(x.nombre||'').replace(/\s+/g,' ').trim();
+  const T=[...empAll().map(e=>({k:'emp',x:e})),...((typeof psAll==='function')?psAll():[]).map(p=>({k:'ps',x:p}))];const G=[],P=T.map((_,i)=>i),R=i=>P[i]===i?i:(P[i]=R(P[i]));
+  T.forEach((a,i)=>T.forEach((b,j)=>{if(j<=i)return;if((dk(a.x)&&dk(a.x)===dk(b.x))||(nk(a.x)&&nk(a.x)===nk(b.x)))P[R(j)]=R(i)}));
+  const M={};T.forEach((a,i)=>(M[R(i)]=M[R(i)]||[]).push(a));
+  Object.values(M).forEach(g=>{if(g.length<2)return;
+    const emps=g.filter(y=>y.k==='emp').map(y=>y.x).sort((a,b)=>(a.ingreso||'')<(b.ingreso||'')?-1:1);
+    const reint=g.every(y=>y.k==='emp')&&emps.every((e,n)=>n===0||(emps[n-1].retiro&&e.ingreso&&e.ingreso>emps[n-1].retiro));
+    G.push({g,reint})});return G}
+function dupPanel(tipo){const G=dupGrupos().filter(o=>!o.reint&&o.g.some(y=>y.k===tipo));if(!G.length)return '';
+  const est=y=>y.k==='emp'?(y.x.retiro&&y.x.retiro<=todayCO()?'retirado el '+fCorta(y.x.retiro):'activo')+(y.x.ingreso?' · ingreso '+fCorta(y.x.ingreso):''):(y.x.retirado?'retirado':'activo')+(y.x.inicio?' · inicio '+fCorta(y.x.inicio):'')+` · contrato ${(y.x.ctrs||[]).length?'generado':'pendiente'} · ${(y.x.docs||[]).length} doc.`;
+  return `<div class="alert warn" role="alert" style="margin:8px 0"><b>Personas repetidas (${G.length}):</b> tienen la misma cédula o el mismo nombre. Abra cada registro, deje el que tiene la información completa y elimine el otro.<ul style="margin:6px 0 0 18px;padding:0">${G.map(o=>`<li style="margin:4px 0">${o.g.map(y=>`<span style="white-space:nowrap"><b>${esc(y.x.nombre)}</b> (${y.k==='emp'?'empleado':'prestador'}${y.x.doc?' · '+esc(y.x.doc):''} · ${est(y)}) <button type="button" class="free ghost" style="padding:1px 8px;font-size:.8rem" data-dupab="${y.k}:${y.x.id}">Abrir</button></span>`).join(' &nbsp;·&nbsp; ')}</li>`).join('')}</ul></div>`}
+function dupBind(re){document.querySelectorAll('[data-dupab]').forEach(b=>b.onclick=()=>{const [k,id]=b.dataset.dupab.split(':');
+  if(k==='emp'){UI.tab='empleados';UI.editEmp=id;render();const f=$('#eForm');if(f)f.scrollIntoView({block:'start'})}else{UI.tab='ps';PSV.id=id;PSV.filtro='todos';PSV.nuevo=null;render();setTimeout(()=>{const x=$('#psFicha');if(x)x.scrollIntoView({block:'start'})},60)}})}
 /* agregar prestador: formulario con «Guardar», aviso si ya existe y reintegro con contrato nuevo */
 function psDupDe(n,doc,excl){const dc=String(doc||'').replace(/\D/g,''),nn=nrm(n||'').replace(/\s+/g,' ').trim();return psAll().find(x=>x.id!==excl&&((dc&&String(x.doc||'').replace(/\D/g,'')===dc)||(nn&&nrm(x.nombre||'').replace(/\s+/g,' ').trim()===nn)))}
 function psNuevoForm(){const N=PSV.nuevo,D=PSV.dup?psD().lista[PSV.dup]:null,emp=D?null:empAll().find(e=>{const dc=String(N.doc||'').replace(/\D/g,'');return dc&&String(e.doc||'').replace(/\D/g,'')===dc});
@@ -7536,7 +7550,7 @@ function psNuevoBind(){const fo=$('#pnForm');if(!fo)return;const N=PSV.nuevo;
     p.vinculos=[...(p.vinculos||[]),{inicio:p.inicio||'',retiro:p.retiro||'',ctrs:(p.ctrs||[]).length}];p.retiroAnt=p.retiro||p.retiroAnt||'';p.retirado=false;p.retiro='';p.inicio=ini;p.ctrFirmado=false;if(N.cel)p.cel=N.cel;if(N.equipo)p.equipo=N.equipo;
     PSV.nuevo=null;PSV.dup=null;PSV.id=p.id;PSV.filtro='act';try{bitacora(`Reintegro del prestador ${p.nombre} desde el ${fCorta(ini)}`)}catch(x){}persist('ps');renderPS();
     setTimeout(()=>{const x=$('#psFicha');if(x)x.scrollIntoView({block:'start'});const b=$('#psCtr');if(b)b.click()},80);toast(`Reintegro guardado: ${p.nombre} desde el ${fCorta(ini)}. Se está generando el contrato nuevo.`)}}
-function bindPSLista(){const f=$('#psF');if(f)f.onchange=()=>{PSV.filtro=f.value;renderPS()};const q=$('#psQ');if(q)q.oninput=()=>{PSV.q=q.value;clearTimeout(PSV.qt);PSV.qt=setTimeout(()=>{renderPS();const n=$('#psQ');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},250)};
+function bindPSLista(){dupBind();const f=$('#psF');if(f)f.onchange=()=>{PSV.filtro=f.value;renderPS()};const q=$('#psQ');if(q)q.oninput=()=>{PSV.q=q.value;clearTimeout(PSV.qt);PSV.qt=setTimeout(()=>{renderPS();const n=$('#psQ');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},250)};
   const nw=$('#psNew');if(nw)nw.onclick=()=>{PSV.nuevo={nombre:'',tipoDoc:'CC',doc:'',cel:'',equipo:'',inicio:todayCO()};PSV.dup=null;PSV.id=null;renderPS();setTimeout(()=>{const i=$('#pnNom');if(i)i.focus()},50)};psNuevoBind();
   const im=$('#psImp');if(im)im.onchange=async()=>{const fl=im.files[0];if(!fl)return;try{if(typeof XLSX==='undefined')throw 'No se pudo cargar el lector de Excel. Revise la conexión.';const wb=XLSX.read(await fl.arrayBuffer(),{cellDates:true});const sh={};wb.SheetNames.forEach(n=>sh[n]=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',raw:true}));PSV.imp=psImportar(sh);persist('ps');renderPS()}catch(e){console.error(e);toast(typeof e==='string'?e:'No se pudo leer el archivo: '+(e.message||e))}};
   $('#psXls').onclick=psXlsLista;hvcBind('ps',renderPS);

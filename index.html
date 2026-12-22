@@ -3705,7 +3705,7 @@ function renderEmps(){
     <label class="chk"><input type="checkbox" id="eExc" ${e.excluido?'checked':''}> Dirección, confianza y manejo (sin horas extra)</label>
     <label class="chk"><input type="checkbox" id="eSrd" ${e.sinRecDF?'checked':''}> No se le paga recargo dominical ni festivo (acuerdo con los directivos)</label>
     <label class="chk"><input type="checkbox" id="eAux" ${e.aux!==false?'checked':''}> Recibe auxilio de transporte (hasta 2 SMMLV)</label>
-    <div style="align-self:end"><button class="primary" type="submit">${isNew?'Guardar':'Guardar cambios'}</button></div>
+    <div style="align-self:end;display:flex;gap:6px;flex-wrap:wrap"><button class="primary" type="submit">${isNew?'Guardar':'Guardar cambios'}</button>${!isNew&&typeof renderContratos==='function'?`<button type="button" class="ghost free" data-ectr="contrato|${e.id}">Contrato</button><button type="button" class="ghost free" data-ectr="otrosi|${e.id}">Otrosí</button><button type="button" class="ghost free" data-ectr="ver|${e.id}">Ver contratos${(e.docsCtr||[]).length?' ('+(e.docsCtr||[]).length+')':''}</button>`:''}</div>
   </form>
   ${panelCumples()}
   ${hvcPanel('emp')}
@@ -3736,6 +3736,7 @@ function renderEmps(){
   document.querySelectorAll('[data-accm]').forEach(sel=>sel.onchange=()=>{const a=sel.value,id=sel.dataset.accm;sel.value='';if(!a)return;const b=document.querySelector(`#v-empleados td:last-child [${a}="${id}"]`);if(b)b.click()});
   bindImport();
   {const vt=$('#eVerTodos');if(vt)vt.onclick=()=>{UI.sede='';render()}}
+  document.querySelectorAll('[data-ectr]').forEach(x=>x.onclick=()=>{const [m,id]=x.dataset.ectr.split('|');abrirCtrEmp(id,m)});
   $('#eForm').onsubmit=ev=>{ev.preventDefault();
     const id=UI.editEmp||uid(),nom=$('#eNom').value.trim();if(!nom){toast('Escriba el nombre');return}
     {const dc=$('#eDoc').value.replace(/\D/g,''),nn=nrm(nom).replace(/\s+/g,' ').trim(),otro=empAll().find(x=>x.id!==id&&((dc&&String(x.doc||'').replace(/\D/g,'')===dc)||nrm(x.nombre||'').replace(/\s+/g,' ').trim()===nn));
@@ -3749,6 +3750,7 @@ function renderEmps(){
     const reintDe=(!UI.editEmp&&UI.reint)?UI.reint:null;UI.reint=null;
     const prev=S.emps[id],salN=+$('#eSal').value||0,salAnt=prev?salActual(prev):0,conHist=!!(prev&&((prev.salarios||[]).some(x=>x.desde<=todayCO())||(+prev.salario>0&&salN&&Math.round(+prev.salario)!==Math.round(salN)&&(prev.ingreso||'')<todayCO().slice(0,8)+'01')));let salMsg='';
     S.emps[id]={...(S.emps[id]||{}),id,nombre:nom,tipoDoc:($('#eTd')||{}).value||'CC',sexo:$('#eSx')?$('#eSx').value:((S.emps[id]||{}).sexo||''),doc:$('#eDoc').value.trim(),cargo:$('#eCar').value.trim(),sede:$('#eSede').value,salario:conHist?(+prev.salario||salN):salN,eps:$('#eEps').value.trim(),afp:$('#eAfp').value.trim(),fces:$('#eFc').value.trim(),nacimiento:$('#eNac').value,tel:$('#eTel').value.trim(),correo:$('#eMail').value.trim(),dir:$('#eDir').value.trim(),emerNombre:$('#eEmN').value.trim(),emerPar:$('#eEmP').value.trim(),emerTel:$('#eEmT').value.trim(),arl:$('#eArl').value,contrato:$('#eCon').value.trim(),ingreso:$('#eIng').value,retiro:$('#eRet').value,cumple:$('#eCum').value.trim(),obs:$('#eObs').value.trim(),excluido:$('#eExc').checked,sinRecDF:$('#eSrd').checked,aux:$('#eAux').checked,activo:true};
+    {const ne=S.emps[id];if(prev&&/fijo|obra|labor|aprend/i.test(prev.contrato||'')&&/indefin/i.test(ne.contrato||'')&&!(ne.docsCtr||[]).some(d=>d.tipo==='otrosi'&&d.F&&d.F.cIndef)&&typeof abrirCtrEmp==='function')setTimeout(()=>{abrirCtrEmp(id,'otrosi',{cIndef:true});toast(`${ne.nombre} pasó a término indefinido: revise y descargue el otrosí`)},700)}
     if(conHist&&salN&&Math.round(salN)!==Math.round(salAnt)){const ini=todayCO().slice(0,8)+'01',L=(S.emps[id].salarios||[]).filter(x=>x.desde!==ini);L.push({desde:ini,valor:salN});S.emps[id].salarios=L.sort((a,b)=>a.desde<b.desde?-1:1);salMsg=`Salario de ${money(salN)} desde el ${fCorta(ini)}. Si el cambio es desde otra fecha, use «Nuevo salario» y «Aumento desde».`}
     const ns=+$('#eNs').value,nd=$('#eNsD').value;if(ns&&nd){const L=(S.emps[id].salarios||[]).filter(x=>x.desde!==nd);L.push({desde:nd,valor:ns});S.emps[id].salarios=L.sort((a,b)=>a.desde<b.desde?-1:1)}else if(ns||nd){toast('Para programar un aumento escriba el valor y la fecha');}
     if(PERM.cuentas)S.cuentas[id]={banco:$('#eBan').value.trim(),tipoCuenta:$('#eTip').value,cuenta:$('#eCta').value.trim()};
@@ -6366,6 +6368,7 @@ function formContrato(e){
     comision:e.comPlan?true:/analista/i.test(e.cargo||''),comMeta:(e.comPlan&&e.comPlan.meta)||c.comMeta||10,comValor:(e.comPlan&&e.comPlan.valor)||c.comValor||'',aux:e.aux!==false&&(+e.salario||0)<=2*c.smmlv,periodicidad:c.periodicidadCtr||(UI.tipo==='mensual'?'Mensual':'Quincenal'),lugar:lugarSede(e.sede),inicio:e.ingreso||todayCO(),fin:'',durTxt:'',obra:'',
     prueba:'dos (2) meses',modalidad:'Presencial',eps:capi(e.eps||''),afp:capi(e.afp||''),ciudad:c.ciudad||'Bogotá',firma:e.ingreso||todayCO()};
 }
+function abrirCtrEmp(id,modo,extra){UI.tab='contratos';UI.editEmp=null;render();const b=modo==='otrosi'?document.querySelector(`[data-ctotr="${id}"]`):modo==='contrato'?document.querySelector(`[data-ctnew="${id}"]`):null;if(b){b.click();if(extra&&CTU.f){Object.assign(CTU.f,extra);renderContratos()}scrollTo({top:0});return}const r=document.querySelector(`[data-ctotr="${id}"]`);if(r){r.closest('tr').scrollIntoView({block:'center'});r.closest('tr').style.background='var(--accent-soft)'}else toast('Este empleado no aparece en Contratos (revise que esté activo)')}
 function renderContratos(){
   const c=S.config,ps=plantillas(),lista=empAll().filter(e=>e.activo!==false||!e.retiro);
   let h=`<div class="bar"><h2 class="grow">Contratos laborales y otrosíes</h2><button class="free" id="ctAll">Descargar contratos de todos (Word)</button></div>

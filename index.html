@@ -1224,8 +1224,8 @@ const lunesReal=s=>addDays(s,-((dow(s)+6)%7));
 const hk=i=>(semIniD()+i+6)%7; // posición en la semana → día del turno (lun=0 … dom=6)
 const SDI=()=>(7-semIniD())%7;
 const diasW=()=>[0,1,2,3,4,5,6].map(i=>DIASL[hk(i)]),diasWL=()=>[0,1,2,3,4,5,6].map(i=>DIASLL[hk(i)]);
-const HCOD=[['D','Descanso'],['V','Vacaciones'],['I','Incapacidad EPS (general)'],['IL','Incapacidad ARL (laboral)'],['L','Licencia o permiso remunerado'],['X','Ausencia o licencia no remunerada'],['FI','Falta injustificada (descuenta el día y el dominical)'],['S','Suspensión disciplinaria']];
-const HCOD_TXT={D:'DESCANSO',V:'VACACIONES',I:'INCAPACIDAD EPS',IL:'INCAPACIDAD ARL',L:'LICENCIA REMUNERADA',X:'AUSENCIA / LNR',S:'SUSPENSIÓN'};
+const HCOD=[['D','Descanso'],['V','Vacaciones'],['I','Incapacidad EPS (general)'],['IL','Incapacidad ARL (laboral)'],['L','Licencia o permiso remunerado'],['X','Ausencia o licencia no remunerada'],['FI','Falta injustificada (descuenta el día y el dominical)'],['S','Suspensión disciplinaria'],['R','Retiro (último día del contrato)']];
+const HCOD_TXT={D:'DESCANSO',V:'VACACIONES',I:'INCAPACIDAD EPS',IL:'INCAPACIDAD ARL',L:'LICENCIA REMUNERADA',X:'AUSENCIA / LNR',S:'SUSPENSIÓN',R:'RETIRO'};
 const esHCod=c=>HCOD.some(x=>x[0]===c);
 const RX_HH=/^(\d{1,2}:\d{2})-(\d{1,2}:\d{2})$/;
 const hd=(i,f)=>({i,f});
@@ -1424,7 +1424,9 @@ function hEmps(L){const fin=addDays(L,6);const r=empAll().filter(e=>(!UI.sede||e
   if(!esEscalautos())return r;const GO=GRUPOS_H.map(x=>x[0]),gr=e=>{const i=GO.indexOf(grupoH(e));return i<0?99:i};if(S.config.ordenXls){const sd=(S.config.sedes||[]).map(nrm),ix=e=>{const i=sd.indexOf(nrm(e.sede||''));return i<0?999:i};return r.slice().sort((a,b)=>gr(a)-gr(b)||ix(a)-ix(b)||(+a.num||9999)-(+b.num||9999))}const k=new Map(r.map(e=>[e.id,hCat(e,L)]));return r.slice().sort((a,b)=>gr(a)-gr(b)||k.get(a.id)-k.get(b.id)||(+a.num||9999)-(+b.num||9999)||a.nombre.localeCompare(b.nombre))}
 function hGen(fila){fila.c=fila.c||['','','','','','',''];const t=hTurno(fila.t);for(let i=0;i<7;i++){if(i===fila.dd)fila.c[i]='D';else if(fila.c[i]==='D'||!esHCod(fila.c[i]))fila.c[i]=t&&!t.d[hk(i)]?'':(fila.t||'')}}
 function hSet(L,id){const w=S.hor[L]||(S.hor[L]={asig:{}});w.asig=w.asig||{};return w.asig[id]||(w.asig[id]={t:'',alm:'',dd:-1,c:['','','','','','','']})}
-function hGuardar(L){persistLater('hor',L);try{if(S.portal&&Object.keys(S.portal.emp||{}).length&&NUBE.url){clearTimeout(window._phT);window._phT=setTimeout(()=>{try{portalPublicar(true)}catch(e){}},90000)}}catch(e){}}
+function hRetiroH(id){const ks=Object.keys(S.hor||{}).sort();for(const L of ks){const r=S.hor[L]&&S.hor[L].asig&&S.hor[L].asig[id];if(r&&r.c){const i=r.c.indexOf('R');if(i>=0){for(let k=0;k<7;k++){const d=addDays(L,k);if(hIdx(d)===i)return d}}}}return ''}
+function hSyncRetiros(L){try{const w=S.hor&&S.hor[L];if(!w||!w.asig)return;Object.keys(w.asig).forEach(id=>{const e=S.emps[id];if(!e)return;const r=w.asig[id];if(!(r&&r.c&&r.c.includes('R'))){return}const f=hRetiroH(id);if(f&&e.retiro!==f&&(!e.retiro||e.retiroH)){e.retiro=f;e.retiroH=true;persist('emp',id);toast(`${e.nombre}: fecha de retiro ${fCorta(f)} registrada desde el horario. Ya puede liquidarlo en Retiros y liquidaciones.`)}})}catch(x){}}
+function hGuardar(L){hSyncRetiros(L);persistLater('hor',L);try{if(S.portal&&Object.keys(S.portal.emp||{}).length&&NUBE.url){clearTimeout(window._phT);window._phT=setTimeout(()=>{try{portalPublicar(true)}catch(e){}},90000)}}catch(e){}}
 /* ---------- vista ---------- */
 function renderHor(){
   hTurnos();UI.hw=lunesDe(UI.hw||todayCO());UI.hv=UI.hv||'fac';
@@ -1623,7 +1625,7 @@ function leerTurnos(){
 }
 /* ---------- acciones ---------- */
 /* ===== registro fácil de horarios: se escribe la hora de entrada y salida; domingos y festivos solo el número de horas ===== */
-const LETRAS_H={D:'D',DESCANSO:'D',V:'V',VAC:'V',VACACIONES:'V',I:'I',INC:'I',INCAPACIDAD:'I',IL:'IL',L:'L',LIC:'L',LICENCIA:'L',PERMISO:'L',X:'X',AUS:'X',AUSENCIA:'X',FI:'FI',FALTA:'FI',S:'S',SUSP:'S',TRABAJA:'T',T:'T'};
+const LETRAS_H={D:'D',DESCANSO:'D',V:'V',VAC:'V',VACACIONES:'V',I:'I',INC:'I',INCAPACIDAD:'I',IL:'IL',L:'L',LIC:'L',LICENCIA:'L',PERMISO:'L',X:'X',AUS:'X',AUSENCIA:'X',FI:'FI',FALTA:'FI',S:'S',SUSP:'S',R:'R',RETIRO:'R',TRABAJA:'T',T:'T'};
 function hhParse(t,dom){ // texto libre -> código interno ('' vacío, null = no se entendió)
   let v=String(t??'').trim().toUpperCase().replace(/\s+/g,' ');if(!v||v==='-'||v==='—')return '';
   const vl=v.replace(/\./g,'');if(LETRAS_H[vl])return LETRAS_H[vl];
@@ -1655,7 +1657,7 @@ function hOptsTurno(sel,g){const T=hTurnosSel(),o=t=>`<option value="${esc(t.cod
   return h+`<optgroup label="Novedad de toda la semana">${Object.entries(HT_NOV).map(([k,n])=>`<option value="${k}"${sel===k?' selected':''}>${n}</option>`).join('')}</optgroup>`}
 function turnoOpts(fila,g){return `<option value="">—</option>${hOptsTurno(fila.t,g)}${esEscalautos()?'':`<option value="*"${!fila.t&&fila.base?' selected':''}>✎ Otro horario (escribirlo)…</option>`}`}
 /* Registro fácil: un turno o un horario escrito llena toda la semana; el domingo toma las horas del turno */
-const HNOV=['V','I','IL','L','X','FI','S'];
+const HNOV=['V','I','IL','L','X','FI','S','R'];
 const domHC=()=>+S.config.domHoras>0?'H'+(+S.config.domHoras):'';
 function hHorasRango(r){if(!r||!r.i||!r.f)return 0;const m=x=>{const [h,mi]=x.split(':').map(Number);return h*60+mi};let d=m(r.f)-m(r.i);if(d<0)d+=1440;return Math.round(d/60*100)/100}
 function hfAplTurno(L,id,t){const f=hSet(L,id),tt=hTurno(t);if(HT_NOV[f.t]&&f.t!==t)f.c=f.c.map(x=>x===f.t?'':x);if(HT_NOV[t]){f.t=t;f.base='';f.c=f.c.map(()=>t);f.dd=-1;hGuardar(L);return}f.t=t;if(t)f.base='';for(let i=0;i<7;i++){const d=addDays(L,i);if(HNOV.includes(f.c[i])||f.c[i]==='D')continue;
@@ -1730,7 +1732,7 @@ function almParse(v){const m=String(v||'').toUpperCase().replace(/\s+/g,'').matc
   return `${String(a).padStart(2,'0')}:${m[2]||'00'}-${String(b).padStart(2,'0')}:${m[5]||'00'}`}
 function horValor(v,df){ // celda del Excel -> código
   let s=String(v??'').trim();if(!s)return '';const u=nrm(s).toUpperCase();
-  if(/^TRABAJ/.test(u))return 'T';if(/^DESCAN/.test(u))return 'D';if(/^VACACI/.test(u))return 'V';if(/^INCAP/.test(u))return /ARL|LABORAL/.test(u)?'IL':'I';if(/^(LICEN|PERMIS)/.test(u))return /NO REM/.test(u)?'X':'L';if(/^(FALTA|NO ASIS|INASIS)/.test(u))return 'FI';if(/^AUSEN/.test(u))return 'X';if(/^SUSPEN/.test(u))return 'S';
+  if(/^TRABAJ/.test(u))return 'T';if(/^DESCAN/.test(u))return 'D';if(/^VACACI/.test(u))return 'V';if(/^INCAP/.test(u))return /ARL|LABORAL/.test(u)?'IL':'I';if(/^(LICEN|PERMIS)/.test(u))return /NO REM/.test(u)?'X':'L';if(/^(FALTA|NO ASIS|INASIS)/.test(u))return 'FI';if(/^AUSEN/.test(u))return 'X';if(/^SUSPEN/.test(u))return 'S';if(/^RETIR/.test(u))return 'R';
   s=s.replace(/\(.*?\)/g,' ').replace(/\n/g,' ');
   const m=s.toUpperCase().match(/\d{1,2}(?::\d{2})?\s*(?:A\.?M\.?|P\.?M\.?)?\s*(?:-|–|—|A\s|HASTA)\s*\d{1,2}(?::\d{2})?\s*(?:A\.?M\.?|P\.?M\.?)?/);
   if(m)return hhParse(m[0],false);return hhParse(s,df)}
@@ -1789,7 +1791,7 @@ function bindHorFacil(re){const L=UI.hw;
       hGuardar(LL);const id=x.dataset.hfe;re();if(auto){toast(`Se llenó el resto de la semana con ese horario (${auto} días). Cambie solo el día que sea distinto; domingos y festivos van aparte.`);return}if(i0<7){const nx=document.querySelector(`[data-hfe="${id}"][data-hfi="${i0+1}"]`);if(nx){nx.focus();nx.select()}}};
     x.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();x.blur()}}});
   document.querySelectorAll('[data-hfa]').forEach(x=>x.onchange=()=>{const f=hSet(L,x.dataset.hfa);f.almMin=x.value===''?'':+x.value;hGuardar(L);re()});
-  const NOV_H=['V','I','IL','L','X','FI','S'];
+  const NOV_H=['V','I','IL','L','X','FI','S','R'];
   document.querySelectorAll('[data-hft]').forEach(x=>x.onchange=()=>{const id=x.dataset.hft;if(x.value==='*'){UI.hfOtro=id;re();const i2=document.querySelector(`[data-hfb="${id}"]`);if(i2)i2.focus();return}UI.hfOtro=null;hfAplTurno(L,id,x.value);re();if(hRepite(id,L,x.value)){const e0=S.emps[id]||{};toast(`${e0.nombre||'Este colaborador'} ya tuvo «${(hTurno(x.value)||{}).nombre||x.value}» la semana pasada. Como el horario es rotativo, revise si le corresponde otro turno.`)}const nx=document.querySelector(`[data-hfd="${id}"]`);if(nx)nx.focus()});
   {const bt=$('#hfAllGo');if(bt)bt.onclick=()=>{const t=$('#hfAllT').value,dv=$('#hfAllD').value,fv=$('#hfAllF')?$('#hfAllF').value:'-',av=$('#hfAllA')?$('#hfAllA').value:'-';const ids=[...document.querySelectorAll('[data-hft]')].map(x=>x.dataset.hft);if(!ids.length)return;if(t==='-'&&dv==='-'&&fv==='-'&&av==='-')return toast('Escoja el turno, el día de descanso, el almuerzo o el festivo');ids.forEach(id=>{if(t!=='-')hfAplTurno(L,id,t);if(dv!=='-')hfAplDesc(L,id,dv);if(fv!=='-')hfAplFest(L,id,fv);if(av!=='-'){const f=hSet(L,id);f.alm=av;f.almMin='';hGuardar(L)}});re();{const rp=t!=='-'?ids.filter(id=>hRepite(id,L,t)).length:0;toast(`Listo: ${ids.length} empleado(s).${rp?` ${rp} ya tenía${rp>1?'n':''} ese turno la semana pasada (marcados en amarillo): cámbielos para que roten.`:' Cambie solo a quien tenga otro turno o descanso.'}`)}}}
   document.querySelectorAll('[data-hff]').forEach(x=>x.onchange=()=>{hfAplFest(L,x.dataset.hff,x.value);re()});
@@ -1887,7 +1889,7 @@ function hx_codCelda(v,turno,f){
   const s=nrm(v);if(!s)return '';
   if(s.includes('descanso')||s==='d')return 'D';if(s.includes('vacacion'))return 'V';
   if(s.includes('incap')&&(s.includes('arl')||s.includes('laboral')))return 'IL';if(s.includes('incap'))return 'I';
-  if(s.includes('suspen'))return 'S';if(s.includes('falta')||s.includes('injustific')||s.includes('no asist'))return 'FI';if(s.includes('no remun')||s.includes('ausencia')||s.includes('lnr'))return 'X';if(s.includes('licencia')||s.includes('permiso')||s.includes('calamidad')||s.includes('luto'))return 'L';
+  if(s.includes('suspen'))return 'S';if(s.includes('retir'))return 'R';if(s.includes('falta')||s.includes('injustific')||s.includes('no asist'))return 'FI';if(s.includes('no remun')||s.includes('ausencia')||s.includes('lnr'))return 'X';if(s.includes('licencia')||s.includes('permiso')||s.includes('calamidad')||s.includes('luto'))return 'L';
   const r=hx_parseRango(v);
   if(r){if(turno){const x=hRango(turno,f);if(x&&x.i+'-'+x.f===r)return turno}return r}
   if(s.includes('trabaja')){if((dow(f)===0||festivo(f))&&domHC())return domHC();return turno||'10:00-17:00'}
@@ -1963,9 +1965,9 @@ function hojaSemanaXls(wb,L){
   if(r>9){const T0=hTurnosSel(),T=[...T0,...Object.keys(HT_NOV).map(k=>({code:k,nombre:HT_NOV[k]})),...hTurnos().filter(t=>!T0.includes(t))],nSel=T0.length+Object.keys(HT_NOV).length,DN=diasWL().map(x=>x.toUpperCase().replace('MIERCOLES','MIÉRCOLES').replace('SABADO','SÁBADO'));
     let LS=wb.getWorksheet('Listas');if(!LS){LS=wb.addWorksheet('Listas',{state:'hidden'});const REF=['2026-02-09','2026-02-10','2026-02-11','2026-02-12','2026-02-13','2026-02-14','2026-02-15'],tx=(t,d)=>{const r=hRango(t.code,d);return r?hTextoXls(t.code,d):''};
       LS.getRow(1).values=['TURNO','LUNES','MARTES','MIÉRCOLES','JUEVES','VIERNES','SÁBADO','DOMINGO','FESTIVO','','DÍA DE DESCANSO'];
-      T.forEach((t,i)=>{const nv=HT_NOV[t.code];if(nv){LS.getRow(i+2).values=[nv.toUpperCase(),...Array(8).fill(nv.toUpperCase())];return}const sd=d=>domHC()&&tx(t,d)?'TRABAJA':tx(t,d);LS.getRow(i+2).values=[t.nombre.toUpperCase(),...REF.slice(0,6).map(d=>tx(t,d)),sd(REF[6]),sd('2026-12-08')]});LS.getCell(1,15).value='SEDE';sedesLista().forEach((x,i)=>LS.getCell(i+2,15).value=x.toUpperCase());LS.getCell(1,17).value='NOVEDAD DEL DÍA';['DESCANSO','TRABAJA','VACACIONES','INCAPACIDAD','INCAPACIDAD ARL','LICENCIA REMUNERADA','LICENCIA NO REMUNERADA','FALTA INJUSTIFICADA'].forEach((x,i)=>LS.getCell(i+2,17).value=x);DN.forEach((d,i)=>{LS.getCell(i+2,11).value=d});LS.getCell(1,13).value='ALMUERZO';ALM_OPC.forEach((a,i)=>{LS.getCell(i+2,13).value=a.split('-').map(fmtHH).join(' - ')})}
+      T.forEach((t,i)=>{const nv=HT_NOV[t.code];if(nv){LS.getRow(i+2).values=[nv.toUpperCase(),...Array(8).fill(nv.toUpperCase())];return}const sd=d=>domHC()&&tx(t,d)?'TRABAJA':tx(t,d);LS.getRow(i+2).values=[t.nombre.toUpperCase(),...REF.slice(0,6).map(d=>tx(t,d)),sd(REF[6]),sd('2026-12-08')]});LS.getCell(1,15).value='SEDE';sedesLista().forEach((x,i)=>LS.getCell(i+2,15).value=x.toUpperCase());LS.getCell(1,17).value='NOVEDAD DEL DÍA';['DESCANSO','TRABAJA','VACACIONES','INCAPACIDAD','INCAPACIDAD ARL','LICENCIA REMUNERADA','LICENCIA NO REMUNERADA','FALTA INJUSTIFICADA','RETIRO'].forEach((x,i)=>LS.getCell(i+2,17).value=x);DN.forEach((d,i)=>{LS.getCell(i+2,11).value=d});LS.getCell(1,13).value='ALMUERZO';ALM_OPC.forEach((a,i)=>{LS.getCell(i+2,13).value=a.split('-').map(fmtHH).join(' - ')})}
     const nT=T.length+1,lT=`Listas!$A$2:$A$${nSel+1}`,lD='Listas!$K$2:$K$8';
-    {const dv=(rg,fo)=>{try{ws.dataValidations.add(rg,{type:'list',allowBlank:true,formulae:[fo],showErrorMessage:false})}catch(x){console.warn(x)}},cl=n=>{let t='';n++;while(n>0){const m=(n-1)%26;t=String.fromCharCode(65+m)+t;n=Math.floor((n-1)/26)}return t};dv(`A9:A${r-1}`,`Listas!$O$2:$O$${sedesLista().length+1}`);dv(`D9:D${r-1}`,lT);dv(`E9:E${r-1}`,`Listas!$M$2:$M$${ALM_OPC.length+1}`);dv(`F9:F${r-1}`,lD);dv(`G9:${cl(5+Math.min(ND,7))}${r-1}`,'Listas!$Q$2:$Q$9')}
+    {const dv=(rg,fo)=>{try{ws.dataValidations.add(rg,{type:'list',allowBlank:true,formulae:[fo],showErrorMessage:false})}catch(x){console.warn(x)}},cl=n=>{let t='';n++;while(n>0){const m=(n-1)%26;t=String.fromCharCode(65+m)+t;n=Math.floor((n-1)/26)}return t};dv(`A9:A${r-1}`,`Listas!$O$2:$O$${sedesLista().length+1}`);dv(`D9:D${r-1}`,lT);dv(`E9:E${r-1}`,`Listas!$M$2:$M$${ALM_OPC.length+1}`);dv(`F9:F${r-1}`,lD);dv(`G9:${cl(5+Math.min(ND,7))}${r-1}`,'Listas!$Q$2:$Q$10')}
     for(let rr=9;rr<r;rr++){
       dias.forEach((d,i)=>{if(i>6)return;const cl=ws.getCell(rr,7+i),k=hk(i),colL=festivo(d)&&k<6?9:k+2,cur=String(cl.value??''),tn=String(ws.getCell(rr,4).value||''),tt=T.find(t=>t.nombre.toUpperCase()===tn),exp=String(ws.getCell(rr,6).value||'')===DN[i]?'DESCANSO':(tt?String(LS.getCell(T.indexOf(tt)+2,colL).value||''):'');
         if(cur===exp)cl.value={formula:`IF($F${rr}="${DN[i]}","DESCANSO",IFERROR(VLOOKUP($D${rr},Listas!$A$2:$I$${nT},${colL},FALSE),""))`,result:cur}})}

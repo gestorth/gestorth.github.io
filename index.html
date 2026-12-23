@@ -1075,6 +1075,9 @@ function migNomImp(){try{const c=S.config,nit=nitDe(c),hechas=c.migNomImpL||[],p
         nv0.por[e.id]=N;const r=liquidar(e,P);R.push(r);if(Math.abs((+r.neto||0)-o.neto)>2)dif.push(`${e.nombre} (${tituloP(P)}): app ${money(r.neto)}, Excel ${money(o.neto)}`)});
       persist('nov',k);S.cierres[k]={fecha:P.fin,por:'Carga de nóminas pagadas',importada:true,filas:JSON.parse(JSON.stringify(R.map(r=>({...r,e:{id:r.e.id,nombre:r.e.nombre,doc:r.e.doc||'',cargo:r.e.cargo||'',sede:r.e.sede||'',arl:r.e.arl||'II',ingreso:r.e.ingreso||'',retiro:r.e.retiro||''}}))))};
       c.nomPag[k]={fecha:P.fin,reg:new Date().toISOString(),total:Math.round(R.reduce((a,r)=>a+(+r.neto||0),0))};nP++})});
+  pend.forEach(B=>{const byDoc={};empAll().forEach(e=>{const d=dig(e.doc);if(d)byDoc[d]=e});
+    Object.entries(B.retiros||{}).forEach(([d,f])=>{const e=byDoc[d];if(e&&!e.retiro){e.retiro=f;persist('emp',e.id)}});
+    Object.entries(B.novs||{}).forEach(([k,M])=>{if(S.cierres[k])return;const nv0=S.nov[k]=S.nov[k]||{};nv0.por=nv0.por||{};Object.entries(M).forEach(([d,o])=>{const e=byDoc[d];if(!e)return;const N=nv0.por[e.id]=nv0.por[e.id]||{};if(o.otr)N.otr=String((+N.otr||0)+o.otr);if(o.obs)N.obs=[N.obs,o.obs].filter(Boolean).join(' · ')});persist('nov',k)})});
   persist('config');UI.nomImpDif=dif;try{bitacora(`Nóminas pagadas cargadas (${pend.map(b=>b.id).join(', ')}): ${nP} quincenas, ${nE} empleados nuevos${dif.length?' · diferencias: '+dif.join('; '):''}`)}catch(x){}
   setTimeout(()=>toast(`Se cargaron ${nP} nóminas pagadas y ${nE} empleados. Quedaron guardadas como pagadas, con los valores del Excel.`),1500);return true}catch(x){console.warn('migNomImp',x);return false}}
 /* carga única de horarios enviados (los datos solo van en la copia privada de la app de la empresa) */
@@ -8754,7 +8757,8 @@ function impUnir(E,x,cfg){const dn=v=>String(v||'').replace(/\D/g,'');E.emps=E.e
   E.nov=E.nov||{};Object.entries(x.nov||{}).forEach(([k,v])=>{const d=E.nov[k]||(E.nov[k]={por:{}});d.por=d.por||{};Object.entries((v||{}).por||{}).forEach(([id,n])=>{const nid=mapa[id]||id;if(!d.por[nid])d.por[nid]=n})});
   ['liq','prest','cuentas'].forEach(t=>{E[t]=E[t]||{};Object.entries(x[t]||{}).forEach(([k,v])=>{if(!E[t][k])E[t][k]=fix(v)})});
   E.config=E.config||{};Object.entries(cfg||{}).forEach(([k,v])=>{if(E.config[k]===undefined||E.config[k]===''||E.config[k]===null)E.config[k]=v})}
-function renderPicker(){
+function nomImpCrear(){try{DATA.impCreadas=DATA.impCreadas||[];let g=false;NOM_IMP.forEach(B=>{if(!B.crear||DATA.impCreadas.includes(B.nit))return;DATA.impCreadas.push(B.nit);g=true;if(Object.values(DATA.empresas||{}).some(x=>String((x.config||{}).nit||'').replace(/\D/g,'').startsWith(B.nit)))return;const cfg=PLANT.blanco();Object.assign(cfg,B.crear,{logo:'',migCiu1:true});DATA.empresas['e'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)]={config:cfg,emps:{},cuentas:{},nov:{},liq:{}}});if(g)saveLocal()}catch(x){console.warn('nomImpCrear',x)}}
+function renderPicker(){if(typeof NOM_IMP!=='undefined'&&NOM_IMP.length)nomImpCrear();
   document.title='Gestor Talento Humano · Empresas';$('#app').hidden=true;$('#lock').hidden=true;$('#picker').hidden=false;
   const L=Object.entries(DATA.empresas).filter(([id])=>esAdmin()||!(ME.empresas||[]).length||ME.empresas.includes(id)).sort((a,b)=>(a[1].config.empresa||'').localeCompare(b[1].config.empresa||''));
   const usr=esc((ME&&ME.nombre)||(CUR&&CUR.email)||''),dd=a=>{if(!a)return '';const d=Math.floor((Date.now()-new Date(a))/864e5);return d<=0?'Hoy':d===1?'Hace 1 día':`Hace ${d} días`},acc=DATA.acceso||{};

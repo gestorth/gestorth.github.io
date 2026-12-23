@@ -667,7 +667,7 @@ function totFila(R,N,c,P,e,sal,diasBase){ // totales, aportes y provisiones de u
   const tf=xs<4?0:xs<16?.01:xs<17?.012:xs<18?.014:xs<19?.016:xs<20?.018:.02;R.fsp=tf?C100(R.ibc*tf):0;
   R.dedAuto={salud:R.salud,pension:R.pension,fsp:R.fsp};R.dedManual=[];[['salM','salud'],['penM','pension'],['fspM','fsp']].forEach(([k,d])=>{if(N[k]!==undefined&&N[k]!==''&&!isNaN(+N[k])){R[d]=Math.max(0,Math.round(+N[k]));R.dedManual.push(d)}});
   R.ret=nv(N.ret);R.pre=nv(N.pre);R.emb=nv(N.emb);R.ant=nv(N.ant);R.otr=nv(N.otr);
-  R.ded=R.salud+R.pension+R.fsp+R.ret+R.pre+R.emb+R.ant+R.otr;R.netoExacto=R.dev-R.ded;R.neto=RDN(R.netoExacto);R.ajNeto=R.neto-R.netoExacto;
+  R.ded=R.salud+R.pension+R.fsp+R.ret+R.pre+R.emb+R.ant+R.otr;R.netoExacto=R.dev-R.ded;R.neto=N.netoEx?R0(R.netoExacto):RDN(R.netoExacto);R.ajNeto=R.neto-R.netoExacto;
   const exo=c.exonerado&&ibcMes<10*c.smmlv,cl=e.arl||c.arlDef||'II';
   R.ap={salud:exo?0:C100(R.ibc*.085),pension:C100(R.ibc*.12),arl:C100(R.ibc*(c.arl[cl]??1.044)/100),caja:C100(R.ibc*c.caja/100),sena:exo?0:C100(R.ibc*.02),icbf:exo?0:C100(R.ibc*.03)};
   R.apTot=Object.values(R.ap).reduce((a,b)=>a+b,0);
@@ -1062,6 +1062,21 @@ function migInvPagadas(){try{const c=S.config;if(!c||c.migInvP1||!String(c.nit||
       prDeFila(f,c);f.N={...(f.N||{}),obs:'Valores pagados según el Excel de la empresa'}})});
   c.migInvP1=true;try{bitacora('Nóminas oct–dic 2026: se dejaron exactamente como se pagaron'+(rep.length?' · sin encontrar: '+rep.join(', '):''))}catch(x){}return true}catch(x){console.warn('migInvPagadas',x);return false}}
 
+/* carga única de nóminas ya pagadas de otro programa (los datos solo van en la copia privada de la app) */
+const NOM_IMP=[]; // [{id,nit,emps:[{doc,nombre,cargo,ingreso,salario,hist}],per:{clave:{cedula:{...}}}}]
+function migNomImp(){try{const c=S.config,nit=nitDe(c),hechas=c.migNomImpL||[],pend=NOM_IMP.filter(b=>nit.startsWith(b.nit)&&!hechas.includes(b.id));if(!pend.length)return false;c.migNomImpL=[...hechas,...pend.map(b=>b.id)];
+  const dig=v=>String(v||'').replace(/\D/g,''),dif=[];let nE=0,nP=0;S.cierres=S.cierres||{};c.nomPag=c.nomPag||{};
+  pend.forEach(B=>{const byDoc={};empAll().forEach(e=>{const d=dig(e.doc);if(d)byDoc[d]=e});
+    B.emps.forEach(x=>{let e=byDoc[x.doc];if(!e){const id=uid();e=S.emps[id]={id,nombre:x.nombre,doc:x.doc,tipoDoc:'CC',cargo:x.cargo,sede:'',salario:x.salario,ingreso:x.ingreso,activo:true,contrato:x.contrato||'',arl:c.arlDef||'II'};if(x.hist&&x.hist.length>1)e.salarios=x.hist.map(([desde,valor])=>({desde,valor}));byDoc[x.doc]=e;nE++}else if(!e.ingreso||e.ingreso>x.ingreso){e.ingreso=x.ingreso}persist('emp',e.id)});
+    Object.keys(B.per).sort().forEach(k=>{if(S.cierres[k]&&!S.cierres[k].importada)return;const [mes,tipo]=k.split('_'),P=periodo(mes,tipo),nv0=S.nov[k]=S.nov[k]||{};nv0.por=nv0.por||{};const R=[];
+      Object.entries(B.per[k]).forEach(([d,o])=>{const e=byDoc[d];if(!e)return;const N={dl:String(o.dl),fx:{...o.fx},obs:'Nómina pagada según el Excel de la empresa',impDef:B.id,netoEx:true};
+        ['hed','hen','hedf'].forEach(q=>{if(o[q])N[q]=String(o[q])});['ig','vac','lr'].forEach(q=>{if(o[q])N[q]=String(o[q])});if(o.vac)N.vacD=String(o.vac);
+        if(o.nsal)N.nsal=String(o.nsal);N.salM=String(o.salM||0);N.penM=String(o.penM||0);N.fspM='0';if(o.otr)N.otr=String(o.otr);
+        nv0.por[e.id]=N;const r=liquidar(e,P);R.push(r);if(Math.abs((+r.neto||0)-o.neto)>2)dif.push(`${e.nombre} (${tituloP(P)}): app ${money(r.neto)}, Excel ${money(o.neto)}`)});
+      persist('nov',k);S.cierres[k]={fecha:P.fin,por:'Carga de nóminas pagadas',importada:true,filas:JSON.parse(JSON.stringify(R.map(r=>({...r,e:{id:r.e.id,nombre:r.e.nombre,doc:r.e.doc||'',cargo:r.e.cargo||'',sede:r.e.sede||'',arl:r.e.arl||'II',ingreso:r.e.ingreso||'',retiro:r.e.retiro||''}}))))};
+      c.nomPag[k]={fecha:P.fin,reg:new Date().toISOString(),total:Math.round(R.reduce((a,r)=>a+(+r.neto||0),0))};nP++})});
+  persist('config');UI.nomImpDif=dif;try{bitacora(`Nóminas pagadas cargadas (${pend.map(b=>b.id).join(', ')}): ${nP} quincenas, ${nE} empleados nuevos${dif.length?' · diferencias: '+dif.join('; '):''}`)}catch(x){}
+  setTimeout(()=>toast(`Se cargaron ${nP} nóminas pagadas y ${nE} empleados. Quedaron guardadas como pagadas, con los valores del Excel.`),1500);return true}catch(x){console.warn('migNomImp',x);return false}}
 /* carga única de horarios enviados (los datos solo van en la copia privada de la app de la empresa) */
 const HOR_IMP=[]; // [{id,rows}] — cada carga se aplica una sola vez por empresa
 const horImpHechas=()=>{const c=S.config;return c.migHorImpL||(c.migHorImp?[c.migHorImp]:[])};
@@ -1097,7 +1112,7 @@ function migSedes1(){try{const c=S.config;if(!c||c.migSedes1)return false;c.migS
   if(antes.join('|')!==c.sedes.join('|'))try{bitacora('Centros de costo: se quitaron los de Escalautos ('+antes.filter(es).join(', ')+')')}catch(x){}return true}catch(x){console.warn('migSedes1',x);return false}}
 function render(){
   if(typeof S!=='undefined'&&S&&S.config){let g=false;if(!S.config.migSedes1&&migSedes1())g=true;if(!S.config.migPeso2&&migRevPeso())g=true;if(!S.config.migInvP1&&migInvPagadas())g=true;if(!S.config.migPucEsc1&&migPucEsc())g=true;if(!S.config.migFirm1){S.config.migFirm1=true;if(!esEscalautos()&&/SABOGAL/i.test(S.config.firmante||'')){S.config.firmante=S.config.repLegal||'';S.config.cargoFirmante=S.config.repLegal?(S.config.cargoRep||'Representante Legal'):''}g=true} // el firmante de Escalautos no va en otras empresas
-if((Object.keys(PRIMA_PAG_IMP).length||PRIMA_PAG_FIX.length)&&migPrimaPag())g=true;if(HOR_IMP.length&&migHorImp())g=true;if(g)saveLocal()}
+if((Object.keys(PRIMA_PAG_IMP).length||PRIMA_PAG_FIX.length)&&migPrimaPag())g=true;if(HOR_IMP.length&&migHorImp())g=true;if(NOM_IMP.length&&migNomImp())g=true;if(g)saveLocal()}
   try{if(UI.sede&&!sedesLista().includes(UI.sede))UI.sede=''}catch(x){} // filtro de centro de costo que no existe en esta empresa: mostrar todos
   renderLegal();renderWho();
   if(!['inicio','hor','novedades','nomina','prov','cont','empleados','afil','pila','vac','liq','cert','contratos','th','sst','ps','params'].includes(UI.tab)||!puedeVer(UI.tab))UI.tab=(['inicio','nomina','hor','novedades','prov','empleados','afil','pila','vac','liq','cert','contratos','th','sst'].find(puedeVer))||'params';

@@ -1065,7 +1065,10 @@ function migInvPagadas(){try{const c=S.config;if(!c||c.migInvP1||!String(c.nit||
 /* carga única de nóminas ya pagadas de otro programa (los datos solo van en la copia privada de la app) */
 const NOM_IMP=[]; // [{id,nit,emps:[{doc,nombre,cargo,ingreso,salario,hist}],per:{clave:{cedula:{...}}}}]
 function migNomImp(){try{const c=S.config,nit=nitDe(c),hechas=c.migNomImpL||[],pend=NOM_IMP.filter(b=>nit.startsWith(b.nit)&&!hechas.includes(b.id));if(!pend.length)return false;c.migNomImpL=[...hechas,...pend.map(b=>b.id)];
-  const dig=v=>String(v||'').replace(/\D/g,''),dif=[];let nE=0,nP=0;S.cierres=S.cierres||{};c.nomPag=c.nomPag||{};
+  const dig=v=>String(v||'').replace(/\D/g,''),dif=[];let nE=0,nP=0,nL=0;S.cierres=S.cierres||{};c.nomPag=c.nomPag||{};
+  pend.forEach(B=>{if(B.cfg)Object.assign(c,B.cfg);
+    if(B.membrete){c.disenos=c.disenos||{};c.disArch=c.disArch||{};const id='d'+B.id.replace(/\W/g,'');c.disArch[id]={tipo:'docx',data:B.membrete,nombre:B.membreteNom||'Hoja membreteada.docx'};(B.membreteEn||['cert','liq','ctr']).forEach(k=>{if(!(c.disenos[k]&&c.disenos[k].id))c.disenos[k]={id,mt:4.5,mb:3.5,mi:3}})}
+    if(B.plantilla){const own=c.plantillasCtr||plantillasBase();if(!own.some(p=>p.id===B.plantilla.id))c.plantillasCtr=[B.plantilla,...own]}});
   pend.forEach(B=>{const byDoc={};empAll().forEach(e=>{const d=dig(e.doc);if(d)byDoc[d]=e});
     B.emps.forEach(x=>{let e=byDoc[x.doc];if(!e){const id=uid();e=S.emps[id]={id,nombre:x.nombre,doc:x.doc,tipoDoc:'CC',cargo:x.cargo,sede:'',salario:x.salario,ingreso:x.ingreso,activo:true,contrato:x.contrato||'',arl:c.arlDef||'II'};if(x.hist&&x.hist.length>1)e.salarios=x.hist.map(([desde,valor])=>({desde,valor}));byDoc[x.doc]=e;nE++}else if(!e.ingreso||e.ingreso>x.ingreso){e.ingreso=x.ingreso}persist('emp',e.id)});
     Object.keys(B.per).sort().forEach(k=>{if(S.cierres[k]&&!S.cierres[k].importada)return;const [mes,tipo]=k.split('_'),P=periodo(mes,tipo),nv0=S.nov[k]=S.nov[k]||{};nv0.por=nv0.por||{};const R=[];
@@ -1077,9 +1080,13 @@ function migNomImp(){try{const c=S.config,nit=nitDe(c),hechas=c.migNomImpL||[],p
       c.nomPag[k]={fecha:P.fin,reg:new Date().toISOString(),total:Math.round(R.reduce((a,r)=>a+(+r.neto||0),0))};nP++})});
   pend.forEach(B=>{const byDoc={};empAll().forEach(e=>{const d=dig(e.doc);if(d)byDoc[d]=e});
     Object.entries(B.retiros||{}).forEach(([d,f])=>{const e=byDoc[d];if(e&&!e.retiro){e.retiro=f;persist('emp',e.id)}});
+    const conLiq=id=>Object.values(S.liq||{}).some(l=>l.empId===id);
+    Object.entries(B.retirosF||{}).forEach(([d,f])=>{const e=byDoc[d];if(e&&!conLiq(e.id)){e.retiro=f;persist('emp',e.id)}});
+    if(B.contrato)Object.values(byDoc).forEach(e=>{if(!e.contrato){e.contrato=B.contrato;persist('emp',e.id)}});
+    (B.liqs||[]).forEach(d=>{const e=byDoc[d];if(!e||!e.retiro||conLiq(e.id))return;try{const F=liqF(e.id);F.motivo=B.liqMotivo||'renuncia';const L=calcLiq(e,F),id=`${e.id}_${F.retiro}`;S.liq=S.liq||{};S.liq[id]={id,empId:e.id,nombre:e.nombre,retiro:F.retiro,f:{...F},dev:L.dev,neto:L.neto,_en:new Date().toISOString(),auto:true};e.activo=false;e.motivoRetiro=MOTIVOS[F.motivo];persist('emp',e.id);nL++}catch(x){console.warn('liq',e.nombre,x)}});
     Object.entries(B.novs||{}).forEach(([k,M])=>{if(S.cierres[k])return;const nv0=S.nov[k]=S.nov[k]||{};nv0.por=nv0.por||{};Object.entries(M).forEach(([d,o])=>{const e=byDoc[d];if(!e)return;const N=nv0.por[e.id]=nv0.por[e.id]||{};if(o.otr)N.otr=String((+N.otr||0)+o.otr);if(o.obs)N.obs=[N.obs,o.obs].filter(Boolean).join(' · ')});persist('nov',k)})});
   persist('config');UI.nomImpDif=dif;try{bitacora(`Nóminas pagadas cargadas (${pend.map(b=>b.id).join(', ')}): ${nP} quincenas, ${nE} empleados nuevos${dif.length?' · diferencias: '+dif.join('; '):''}`)}catch(x){}
-  setTimeout(()=>toast(`Se cargaron ${nP} nóminas pagadas y ${nE} empleados. Quedaron guardadas como pagadas, con los valores del Excel.`),1500);return true}catch(x){console.warn('migNomImp',x);return false}}
+  setTimeout(()=>toast(nP||nE?`Se cargaron ${nP} nóminas pagadas y ${nE} empleados. Quedaron guardadas como pagadas, con los valores del Excel.${nL?` Se generaron ${nL} liquidaciones.`:''}`:`Se aplicaron los ajustes de la empresa${nL?`: ${nL} liquidaciones generadas`:''}.`),1500);return true}catch(x){console.warn('migNomImp',x);return false}}
 /* carga única de horarios enviados (los datos solo van en la copia privada de la app de la empresa) */
 const HOR_IMP=[]; // [{id,rows}] — cada carga se aplica una sola vez por empresa
 const horImpHechas=()=>{const c=S.config;return c.migHorImpL||(c.migHorImp?[c.migHorImp]:[])};
@@ -5269,6 +5276,13 @@ function partesAcep(e,o){const c=S.config,fem=femDe(e),ult=o.ultimo||e.retiro||t
       'Le informamos que, si transcurrido dicho plazo no se presenta a realizar los exámenes ocupacionales de retiro, se entenderá que renuncia expresamente a este beneficio y su proceso de retiro continuará sin los registros médicos correspondientes.',
       'Se procederá con la liquidación de las prestaciones sociales a las que haya lugar, luego de la expedición del paz y salvo con la respectiva verificación de entrega de su cargo y elementos asignados; procederemos a depositar dichos valores a la cuenta de ahorros suministrada por usted en la relación laboral.',
       'Agradecemos su colaboración y le deseamos éxito en sus futuros proyectos.'],cierre:'Atentamente,',firma:[(c.empresa||'').toUpperCase(),'NIT. '+(c.nit||'')]}}
+function partesExa(e,o){const c=S.config,fem=femDe(e),ret=o.ultimo||e.retiro||todayCO();
+  return {enc:[`${c.ciudad||'Bogotá'}, ${fechaLarga(o.fecha||todayCO())}`],dest:['A la atención de:',(c.examCentro||'__________________').toUpperCase(),...(c.examCentroDir?['Dirección: '+c.examCentroDir]:[]),...(c.examCentroTel?['Teléfono: '+c.examCentroTel]:[]),'Ciudad'],asunto:'Solicitud de exámenes médicos de egreso',saludo:'Estimados señores,',
+    pars:[`Por medio de la presente, solicitamos formalmente la realización de los exámenes médicos de egreso para ${fem?'la colaboradora':'el colaborador'} ${(e.nombre||'').toUpperCase()}, ${fem?'identificada':'identificado'} con ${docC(e)} número ${cedula(e.doc||'')}, quien ha finalizado su relación laboral con nuestra empresa, ${c.empresa||''}, el día ${fechaLetrasCtr(ret)}${e.cargo?`, en el cargo de ${String(e.cargo).toLowerCase()}`:''}.`,
+      'De acuerdo con las normativas laborales vigentes, y con el fin de cumplir con los procedimientos establecidos, solicitamos que los exámenes sean realizados en un plazo no mayor a cinco (5) días hábiles a partir de la recepción de esta carta.',
+      {t:`Nota: En caso de que ${fem?'la colaboradora':'el colaborador'} no acepte realizarse los exámenes médicos de egreso, se dará por entendido que renuncia a los derechos derivados de dicho procedimiento.`,b:true},
+      'Quedamos atentos a cualquier información adicional o documentación que sea requerida para la correcta realización de los exámenes.'],
+    cierre:'Atentamente,',firma:[(c.repLegal||c.firmante||'').toUpperCase(),c.repLegal?(c.cargoRep||'Representante Legal'):(c.cargoFirmante||'')]}}
 function partesCes(e,o){const c=S.config,fem=femDe(e),ret=e.retiro||todayCO(),js=esProdJS(c),mot0=String(e.motivoRetiro||'renuncia voluntaria').toLowerCase(),mot=js&&mot0==='renuncia voluntaria'?'retiro voluntario':mot0;
   return {titulo:'Autorización Retiro de Cesantías.',titCentro:js,neg:js?(e.nombre||'').toUpperCase():'',enc:[`${c.ciudad||'Bogotá'}, ${fechaLarga(o.fecha||todayCO())}`],dest:['Señores:',('FONDO DE CESANTÍAS '+(o.fondo||e.fces||'__________')).toUpperCase(),'Ciudad'],asunto:'Entrega de Cesantías',saludo:'Cordial saludo,',
     pars:[`Solicitamos el desembolso de las cesantías consignadas a nombre ${fem?'de la señora':'del señor'} ${(e.nombre||'').toUpperCase()}, ${fem?'identificada':'identificado'} con ${docL(e)==='cédula de ciudadanía'?'la cédula de ciudadanía':docL(e)} No. ${cedula(e.doc||'')}, por cuanto ya no labora en la empresa con ocasión a ${mot}, siendo su último día laborado el ${fechaLetrasCtr(ret)}, motivo por el cual autorizamos el retiro.`,js?'Agradecemos su valiosa colaboración, cualquier información adicional, con gusto será suministrada por medio de nuestros canales de contacto.':'Agradecemos su valiosa colaboración.'],
@@ -5458,7 +5472,8 @@ function panelDocsRet(e){
     <label class="f">Fecha en que se hace efectiva<input type="date" id="rdE" value="${esc(R.efectiva||R.ultimo||e.retiro||'')}"></label>
     <label class="f">Fondo de cesantías<select id="rdFc">${fcesOpts(e.fces)}</select></label>
     <label class="f" style="grid-column:1/-1">Lugar de los exámenes de retiro<input id="rdEx" value="${esc(c.examRetLugar||'el Centro de Diagnóstico Ocupacional, ubicado en la CRA 47 No 93-14 Barrio la Castellana, Bogotá')}"></label>
-    <label class="f" style="grid-column:1/-1">Horario de los exámenes<input id="rdHo" value="${esc(c.examRetHorario||'LUNES A VIERNES DE 6:00 AM A 11:00 AM, se atiende por hora de llegada.')}"></label></div>
+    <label class="f" style="grid-column:1/-1">Horario de los exámenes<input id="rdHo" value="${esc(c.examRetHorario||'LUNES A VIERNES DE 6:00 AM A 11:00 AM, se atiende por hora de llegada.')}"></label>
+     <label class="f">Centro médico (carta de solicitud de exámenes)<input id="rdXc" value="${esc(c.examCentro||'')}" placeholder="Nombre del centro médico"></label><label class="f">Dirección del centro médico<input id="rdXd" value="${esc(c.examCentroDir||'')}"></label><label class="f">Teléfono del centro médico<input id="rdXt" value="${esc(c.examCentroTel||'')}"></label></div>
    <div class="tw"><table class="dt"><thead><tr><th>Documento (marque cuando lo envíe)</th><th>Descargar o adjuntar</th><th></th></tr></thead><tbody>
     ${fila('acep','1. Carta de aceptación de renuncia',b('acep','PDF',1)+b('acepW','Word'))}
     ${fila('liq','2. Liquidación',b('liq','PDF',1)+b('liqW','Word'),'Con los valores de la liquidación guardada o, si no la ha guardado, la que propone la app.')}
@@ -5468,6 +5483,7 @@ function panelDocsRet(e){
     ${fila('apo','6. Certificación de aportes (últimos 3 meses)',up('apo'),'Se descarga del operador de la planilla (PILA) y se adjunta aquí.')}
     ${fila('aut','7. Autorización de descuento',b('autW','Word',1)+up('aut'),'Para préstamos, anticipos, dotación no devuelta u otros valores. Sale con los descuentos de la liquidación; si no hay, con espacios para llenar a mano.')}
    ${fila('ent','8. Acta de entrega del cargo y de pendientes',b('entW','Word',1)+up('ent'),`Lista según el cargo${(()=>{const a=actaCargo(e).area;return a?` (formato de ${a.toLowerCase()})`:''})()}: funciones, documentos, equipos, accesos y dinero. Se firma con quien recibe y se adjunta firmada.`)}
+   ${fila('exa','9. Solicitud de exámenes de egreso al centro médico',b('exaW','Word',1)+b('exa','PDF'),c.examCentro?`Dirigida a ${esc(c.examCentro)}${c.examCentroDir?', '+esc(c.examCentroDir):''}. Se cambia arriba, en «Centro médico».`:'Escriba arriba el centro médico donde se hacen los exámenes.')}
    </tbody></table></div>
    <div class="bar" style="margin-top:10px"><span class="grow note">Descarga en un solo archivo comprimido todos los documentos listos y los adjuntos.</span><button class="primary" id="rdZip">Descargar todos (.zip)</button></div></details>`;
 }
@@ -5476,7 +5492,7 @@ function bindDocsRet(e){
   const pn=$('#rdPanel');if(pn)pn.ontoggle=()=>{UI.rdOpen=pn.open};
   $('#rdF').onchange=ev=>{R.fecha=ev.target.value;sv()};$('#rdU').onchange=ev=>{R.ultimo=ev.target.value;sv()};$('#rdE').onchange=ev=>{R.efectiva=ev.target.value;sv()};
   $('#rdFc').onchange=ev=>{e.fces=ev.target.value;sv();renderLiq()};
-  $('#rdEx').onchange=ev=>{c.examRetLugar=ev.target.value.trim();saveCfg()};$('#rdHo').onchange=ev=>{c.examRetHorario=ev.target.value.trim();saveCfg()};
+  $('#rdEx').onchange=ev=>{c.examRetLugar=ev.target.value.trim();saveCfg()};$('#rdHo').onchange=ev=>{c.examRetHorario=ev.target.value.trim();saveCfg()};[['#rdXc','examCentro'],['#rdXd','examCentroDir'],['#rdXt','examCentroTel']].forEach(([i,k])=>{const x=$(i);if(x)x.onchange=ev=>{c[k]=ev.target.value.trim();saveCfg();renderLiq()}});
   document.querySelectorAll('[data-rdenv]').forEach(i=>i.onchange=()=>{R[i.dataset.rdenv]=i.checked?todayCO():'';sv();renderLiq()});
   const o=()=>({fecha:R.fecha||todayCO(),ultimo:R.ultimo||e.retiro,efectiva:R.efectiva||R.ultimo||e.retiro,fondo:e.fces}),nom=t=>`${t} ${e.nombre}`;
   const gen=async k=>{try{
@@ -5485,6 +5501,8 @@ function bindDocsRet(e){
     if((k==='ces'||k==='cesW')&&esProdJS(c)){const nm=nom('Autorización retiro de cesantías');return k==='cesW'?await wordCesJS(e,o(),nm):await guardarArchivo(nomDoc('Autorización retiro de cesantías',e.nombre)+'.pdf',await pdfCesJS(e,o(),nm))}
     if(k==='ces')return await guardarArchivo(nomDoc('Autorización retiro de cesantías',e.nombre)+'.pdf',await cartaPDF(partesCes(e,o()),nom('Autorización retiro de cesantías')));
     if(k==='cesW')return await cartaWord(partesCes(e,o()),nom('Autorización retiro de cesantías'));
+    if(k==='exa')return await guardarArchivo(nomDoc('Solicitud exámenes de egreso',e.nombre)+'.pdf',await cartaPDF(partesExa(e,o()),nom('Solicitud de exámenes de egreso')));
+    if(k==='exaW')return await cartaWord(partesExa(e,o()),nom('Solicitud de exámenes de egreso'));
     if(k==='liq'||k==='liqW'){const {F,L}=liqDe(e);return k==='liq'?await pdfLiq(e,F,L):await wordLiq(e,F,L)}
     if(k==='cert'){const F=certF(e.id);F.estado='retirado';F.retiro=e.retiro||F.retiro;F.fecha=R.fecha||todayCO();return await wordCert(F)}
     if(k==='pys')return await guardarArchivo(nomDoc('Paz y salvo',e.nombre)+'.pdf',await pdfPazSalvo(e));

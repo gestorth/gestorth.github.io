@@ -676,7 +676,10 @@ function totFila(R,N,c,P,e,sal,diasBase){ // totales, aportes y provisiones de u
   R.prTot=R.pr.ces+R.pr.int+R.pr.prima+R.pr.vac;
   R.costo=R.dev+R.apTot+R.prTot;
   return R}
-function liquidar(e,P){
+const PAR_ANIO={2025:{smmlv:1423500,aux:200000},2026:{smmlv:1750905,aux:249095,dec:'Decreto 1469 de 2025',decAux:'Decreto 1470 de 2025'},2027:{smmlv:1927746,aux:294254,dec:'Decreto 1985 del 23 de diciembre de 2026',decAux:'Decreto 1986 del 23 de diciembre de 2026'}};
+function conAnio(y,fn){const t=PAR_ANIO[+y],c=S.config;if(!t||!c)return fn();const s0=c.smmlv,a0=c.aux;c.smmlv=t.smmlv;c.aux=t.aux;try{return fn()}finally{c.smmlv=s0;c.aux=a0}}
+function liquidar(e,P){return conAnio(String(P&&P.ini||'').slice(0,4),()=>liquidar0(e,P))}
+function liquidar0(e,P){
   const segs=segmentosSal(e,P),dS=segs.reduce((a,x)=>a+x.d,0);
   const c=S.config,RD=R0,sal=segs.length>1&&dS?Math.round(segs.reduce((a,x)=>a+x.sal*x.d,0)/dS):salarioEn(e,P),vh=sal/((+c.jornada||42)*5),vd=sal/30,N=novDe(P,e.id);
   const R={e,N,sal,segs,horas:{ord:0,noc:0,df:0,dfNoc:0,hed:0,hen:0,hedf:0,hendf:0},v:{recNoc:0,recDF:0,ext:0,extD:0},faltan:[],malla:{df:0},hmin:{tot:0,df:0,ext:0}};
@@ -1134,7 +1137,9 @@ function migSedes1(){try{const c=S.config;if(!c||c.migSedes1)return false;c.migS
   if(antes.join('|')!==c.sedes.join('|'))try{bitacora('Centros de costo: se quitaron los de Escalautos ('+antes.filter(es).join(', ')+')')}catch(x){}return true}catch(x){console.warn('migSedes1',x);return false}}
 function render(){
   if(typeof S!=='undefined'&&S&&S.config){let g=false;if(!S.config.migSedes1&&migSedes1())g=true;if(!S.config.migPeso2&&migRevPeso())g=true;if(!S.config.migInvP1&&migInvPagadas())g=true;if(!S.config.migPucEsc1&&migPucEsc())g=true;if(!S.config.migFirm1){S.config.migFirm1=true;if(!esEscalautos()&&/SABOGAL/i.test(S.config.firmante||'')){S.config.firmante=S.config.repLegal||'';S.config.cargoFirmante=S.config.repLegal?(S.config.cargoRep||'Representante Legal'):''}g=true} // el firmante de Escalautos no va en otras empresas
-if((Object.keys(PRIMA_PAG_IMP).length||PRIMA_PAG_FIX.length)&&migPrimaPag())g=true;if(HOR_IMP.length&&migHorImp())g=true;if(NOM_IMP.length&&migNomImp())g=true;if(g)saveLocal()}
+if((Object.keys(PRIMA_PAG_IMP).length||PRIMA_PAG_FIX.length)&&migPrimaPag())g=true;if(HOR_IMP.length&&migHorImp())g=true;
+    {const c=S.config,y=+todayCO().slice(0,4),t=PAR_ANIO[y];if(t&&c.parAnioAp!==y){if(+c.smmlv<t.smmlv||+c.aux<t.aux){c.smmlv=t.smmlv;c.aux=t.aux}c.parAnioAp=y;g=true}}
+    {const c=S.config,nx=PAR_ANIO[2027],an=PAR_ANIO[2026],k='migIncMin2027';if(!c[k]){c[k]=todayCO();let n=0;empAll().forEach(e=>{if(e.retiro&&e.retiro<'2027-01-01')return;if(e.integral||/aprendiz/i.test(e.contrato||''))return;const s=salarioEn(e,{ini:'2026-12-31'});if(s>0&&s<=an.smmlv&&!(e.salarios||[]).some(x=>x.desde>='2027-01-01')){e.salarios=[...(e.salarios||[]),{desde:'2027-01-01',valor:nx.smmlv,motivo:'Incremento salario mínimo 2027 ('+nx.dec+')'}].sort((a,b)=>a.desde<b.desde?-1:1);persist('emp',e.id);n++}});if(n)try{bitacora(`Salario mínimo 2027: ${n} empleados quedan con ${money(nx.smmlv)} desde el 01/01/2027`)}catch(x){}g=true}}if(NOM_IMP.length&&migNomImp())g=true;if(g)saveLocal()}
   try{if(UI.sede&&!sedesLista().includes(UI.sede))UI.sede=''}catch(x){} // filtro de centro de costo que no existe en esta empresa: mostrar todos
   renderLegal();renderWho();
   if(!['inicio','hor','novedades','nomina','prov','cont','empleados','afil','pila','vac','liq','cert','contratos','th','sst','ps','params'].includes(UI.tab)||!puedeVer(UI.tab))UI.tab=(['inicio','nomina','hor','novedades','prov','empleados','afil','pila','vac','liq','cert','contratos','th','sst'].find(puedeVer))||'params';
@@ -4485,7 +4490,8 @@ async function wordCartaPrueba(e){
 
 /* ===================== planilla de aportes (PILA) ===================== */
 const PL={mes:null};
-function pilaMes(mes){
+function pilaMes(mes){return conAnio(String(mes||'').slice(0,4),()=>pilaMes0(mes))}
+function pilaMes0(mes){
   const c=S.config,ci=S.cierres||{},hay=t=>S.nov[`${mes}_${t}`]||ci[`${mes}_${t}`];
   const tipos=(hay('q1')||hay('q2'))?['q1','q2']:hay('mensual')?['mensual']:(UI.tipo==='mensual'?['mensual']:['q1','q2']);
   const ini=`${mes}-01`,fin=periodo(mes,'mensual').fin,smd=c.smmlv/30,filas=[];
@@ -5204,7 +5210,8 @@ function recargosHorario(e,ini,fin,op={}){ // recargos y extras del horario entr
 const hTx=h=>{const m=Math.round(h*60);return `${Math.floor(m/60)}${m%60?':'+String(m%60).padStart(2,'0'):''} h`};
 function liqRecOp(e,F){const no=F.recAuto===false;return {df:!no&&F.recDF!==false&&!e.sinRecDF,noc:!no&&F.recNoc!==false,ext:!no&&(F.recExt!==undefined?F.recExt!==false:!(e.excluido||e.sinExt||S.config.domOrdinario||S.config.sinExtras))}}
 function liqIncAuto(e,F){let ig=0,il=0;try{if(F&&F.salIni&&F.retiro&&typeof hCelda==='function')for(let f=F.salIni;f<=F.retiro;f=addDays(f,1)){const k=hCelda(e,f);if(k==='I')ig++;else if(k==='IL')il++}}catch(x){}return {ig,il}}
-function calcLiq(e,F){
+function calcLiq(e,F){return conAnio(String(F&&F.retiro||'').slice(0,4),()=>calcLiq0(e,F))}
+function calcLiq0(e,F){
   const c=S.config,sal=salarioEn(e,{ini:F.retiro}),aux=(e.aux!==false&&sal<=2*c.smmlv)?c.aux:0,prom=+F.prom||0;
   const ing=e.ingreso||F.retiro,y=F.retiro.slice(0,4),sem=F.retiro.slice(5,7)<='06'?`${y}-01-01`:`${y}-07-01`;
   const promV=F.promVac!=null?+F.promVac||0:prom;
@@ -5750,7 +5757,8 @@ function salarioBase(e,ini,fin,sem){
 /* variables salariales (recargos, extras, comisiones): promedio mensual de los meses registrados del periodo */
 function variablesBase(e,ini,fin,soloCom){let t=0,n=0,lnr=0;mesesEntre(ini,fin).forEach(m=>{if(e.ingreso&&e.ingreso.slice(0,7)>m)return;const d=datosMes(e,m);lnr+=d.lnr;if(d.has){t+=soloCom?d.com:d.v;n++}});return {v:n?Math.round(t/n):0,meses:n,lnr}}
 function auxProm(e,ini,fin,def){const c=S.config;if(e.aux===false)return 0;let t=0,d=0;mesesEntre(ini,fin).forEach(m=>{const a=maxF(ini,m+'-01'),b=finMes(m)<fin?finMes(m):fin,dd=d360(a,b);t+=(salarioEn(e,{ini:a})<=2*c.smmlv?c.aux:0)*dd;d+=dd});return d?Math.round(t/d):def}
-function calcPrest(e,tipo,ini,fin){
+function calcPrest(e,tipo,ini,fin){return conAnio(String(fin||'').slice(0,4),()=>calcPrest0(e,tipo,ini,fin))}
+function calcPrest0(e,tipo,ini,fin){
   const c=S.config,iniE=maxF(ini,e.ingreso||ini),finE=e.retiro&&e.retiro<fin?e.retiro:fin;
   if(finE<iniE)return null;
   const sb=salarioBase(e,iniE,finE,tipo==='prima'),vb=variablesBase(e,iniE,finE);let aux=(e.aux!==false&&sb.v<=2*c.smmlv)?c.aux:0;
@@ -6207,7 +6215,7 @@ const OTR=[
   aplicar:(F,e)=>{const P=prorrogaCalc(e);if(P){e.fijoHasta=P.hasta;e.prorrogas=(fijoInfo(e).prorr||0)+1}}},
 
  {k:'cSal',t:'Aumento o cambio de salario',campos:[['salNuevo','Nuevo salario mensual','number']],
-  cl:F=>['SALARIO',`A partir del ${fL(F.desde)}, el salario mensual del Trabajador será de ${mL(F.salNuevo)}, pagadero en la periodicidad pactada en el contrato.`]},
+  cl:F=>['SALARIO',F.incMin&&PAR_ANIO[F.incMin]?`En cumplimiento del ${PAR_ANIO[F.incMin].dec}, que fijó el salario mínimo mensual legal vigente para el año ${F.incMin}, a partir del ${fL(F.desde)} el salario mensual del Trabajador será de ${mL(F.salNuevo)}, pagadero en la periodicidad pactada en el contrato. Así mismo, mientras devengue hasta dos (2) salarios mínimos legales mensuales vigentes, el Trabajador recibirá el auxilio de transporte de ${mL(PAR_ANIO[F.incMin].aux)} mensuales fijado por el ${PAR_ANIO[F.incMin].decAux}, el cual no constituye salario.`:`A partir del ${fL(F.desde)}, el salario mensual del Trabajador será de ${mL(F.salNuevo)}, pagadero en la periodicidad pactada en el contrato.`]},
  {k:'cCargo',t:'Cambio de cargo o ascenso',campos:[['cargoNuevo','Nuevo cargo']],
   cl:F=>['CARGO',`A partir del ${fL(F.desde)}, el Trabajador desempeñará el cargo de ${F.cargoNuevo}, con las funciones propias del mismo establecidas en el manual de funciones del Empleador, las cuales declara conocer y aceptar.`]},
  {k:'cDir',t:'Ascenso a cargo de dirección, confianza y manejo (con personal a cargo)',campos:[['cargoDir','Cargo de dirección'],['personal','Personal o área a cargo (ej.: auxiliares de la sede principal)']],
@@ -6418,10 +6426,11 @@ function formContrato(e){
     comision:e.comPlan?true:/analista/i.test(e.cargo||''),comMeta:(e.comPlan&&e.comPlan.meta)||c.comMeta||10,comValor:(e.comPlan&&e.comPlan.valor)||c.comValor||'',aux:e.aux!==false&&(+e.salario||0)<=2*c.smmlv,periodicidad:c.periodicidadCtr||(UI.tipo==='mensual'?'Mensual':'Quincenal'),lugar:lugarSede(e.sede),inicio:e.ingreso||todayCO(),fin:'',durTxt:'',obra:'',
     prueba:'dos (2) meses',modalidad:'Presencial',eps:capi(e.eps||''),afp:capi(e.afp||''),ciudad:c.ciudad||'Bogotá',firma:e.ingreso||todayCO()};
 }
+function incMinLista(){const an=PAR_ANIO[2026],nx=PAR_ANIO[2027];return empAll().filter(e=>e.activo!==false&&!(e.retiro&&e.retiro<'2027-01-01')&&!e.integral&&!/aprendiz/i.test(e.contrato||'')&&!(e.docsCtr||[]).some(d=>d.tipo==='otrosi'&&d.F&&+d.F.incMin===2027)&&(()=>{const s=salarioEn(e,{ini:'2026-12-31'}),s2=salarioEn(e,{ini:'2027-01-01'});return s>0&&s<=an.smmlv&&s2<=nx.smmlv})())}
 function abrirCtrEmp(id,modo,extra){UI.tab='contratos';UI.editEmp=null;render();const b=modo==='otrosi'?document.querySelector(`[data-ctotr="${id}"]`):modo==='contrato'?document.querySelector(`[data-ctnew="${id}"]`):null;if(b){b.click();if(extra&&CTU.f){Object.assign(CTU.f,extra);renderContratos()}scrollTo({top:0});return}const r=document.querySelector(`[data-ctotr="${id}"]`);if(r){r.closest('tr').scrollIntoView({block:'center'});r.closest('tr').style.background='var(--accent-soft)'}else toast('Este empleado no aparece en Contratos (revise que esté activo)')}
 function renderContratos(){
   const c=S.config,ps=plantillas(),lista=empAll().filter(e=>e.activo!==false||!e.retiro);
-  let h=`<div class="bar"><h2 class="grow">Contratos laborales y otrosíes</h2><button class="free" id="ctAll">Descargar contratos de todos (Word)</button></div>
+  let h=`<div class="bar"><h2 class="grow">Contratos laborales y otrosíes</h2><button class="free" id="ctAll">Descargar contratos de todos (Word)</button>${(()=>{const n=incMinLista().length;return n?`<button class="free primary" id="ctInc">Otrosíes por salario mínimo 2027 (${n})</button>`:''})()}</div>
   <p class="note">Cada empleado tiene su contrato generado con la plantilla que le corresponde según el cargo. Puede cambiar la plantilla, revisar los datos y descargarlo en Word. Cuando cambie el salario, el cargo, la jornada o el lugar, genere un <b>otrosí</b>; queda guardado en el historial del empleado.</p>`;
   if(!c.direccion||!c.firmante)h+=`<div class="alert">Para que el encabezado del contrato salga completo, escriba la <b>dirección y el correo de la empresa</b> y <b>quién firma</b> en Parámetros y usuarios → Datos para certificados, liquidaciones y contratos.</div>`;
   const e=CTU.eid?S.emps[CTU.eid]:null;
@@ -6516,6 +6525,11 @@ function bindContratos(){
     await wordOtrosi(e,F,reg);
     if(F.aplicar){if(F.cSal&&+F.salNuevo){e.salarios=(e.salarios||[]).filter(s=>s.desde!==F.desde);e.salarios.push({desde:F.desde,valor:+F.salNuevo});e.salarios.sort((a,b)=>a.desde<b.desde?-1:1)}if(F.cCargo&&F.cargoNuevo)e.cargo=F.cargoNuevo;OTR.forEach(o=>{if(F[o.k]&&o.aplicar)o.aplicar(F,e)})}
     e.docsCtr=[...(e.docsCtr||[]),reg];persist('emp',e.id);CTU.eid='';CTU.f=null;toast(`Otrosí No. ${n} generado${F.aplicar?' y aplicado en la ficha':''}`);renderContratos()};
+  const inc=$('#ctInc');if(inc)inc.onclick=async()=>{if(typeof JSZip==='undefined')return toast('No se pudo cargar el compresor. Revise la conexión.');const L=incMinLista(),zip=new JSZip(),orig=guardarArchivo,nx=PAR_ANIO[2027];toast(`Generando ${L.length} otrosíes…`);
+    try{window.guardarArchivo=async(n,blob)=>{zip.file(n,blob);return true};for(const e of L){const F0=formContrato(e),F={...F0,desde:'2027-01-01',firma:todayCO(),cSal:true,salNuevo:nx.smmlv,incMin:2027,aplicar:true},n=(e.docsCtr||[]).filter(d=>d.tipo==='otrosi').length+1,reg={id:'d'+Date.now().toString(36)+n+e.id.slice(-3),tipo:'otrosi',n,fecha:F.firma,F};
+      await wordOtrosi(e,F,reg);e.salarios=(e.salarios||[]).filter(s=>s.desde!=='2027-01-01');e.salarios.push({desde:'2027-01-01',valor:nx.smmlv,motivo:'Incremento salario mínimo 2027 ('+nx.dec+')'});e.salarios.sort((a,b)=>a.desde<b.desde?-1:1);e.docsCtr=[...(e.docsCtr||[]),reg];persist('emp',e.id)}}
+    finally{window.guardarArchivo=orig}
+    await guardarArchivo(`OTROSIES_SALARIO_MINIMO_2027_${nrm(c.empresa||'EMPRESA').replace(/[^a-z0-9]+/gi,'_').toUpperCase()}.zip`,await zip.generateAsync({type:'blob'}));toast(`${L.length} otrosíes generados y guardados en el historial de cada empleado`);renderContratos()};
   const all=$('#ctAll');if(all)all.onclick=async()=>{if(typeof JSZip==='undefined')return toast('No se pudo cargar el compresor. Revise la conexión.');
     const lista=empAll().filter(e=>e.activo!==false&&!e.retiro),zip=new JSZip(),orig=guardarArchivo;toast(`Generando ${lista.length} contratos…`);
     try{window.guardarArchivo=async(n,blob)=>{zip.file(n,blob);return true};for(const e of lista){const F=formContrato(e),P=plantillas().find(p=>p.id===e.plantillaCtr)||plantillaSugerida(e);F.plantilla=P.id;F.tipo=P.tipo;plazoFijo(F,P);await wordContrato(e,F,P)}}

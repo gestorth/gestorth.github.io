@@ -297,7 +297,7 @@ const todayCO=()=>ymd(new Date(Date.now()-5*3600e3));
 const uid=()=>'e'+Math.random().toString(36).slice(2,9);
 const toMin=t=>{const [h,m]=(t||'0:0').split(':').map(Number);return h*60+(m||0)};
 const nrm=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
-function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,2400)}
+function toast(msg,ms){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,ms||2400)}
 
 /* ===================== festivos Colombia (Ley 51 de 1983) ===================== */
 const festCache={};
@@ -470,14 +470,15 @@ async function nubeSync(forzar){try{await rdMigrar()}catch(e){}
       if(rem&&!base&&NUBE.modo==='nube')base=loc; // usar lo de la nube: se toma todo lo de allá
       const res=!rem?loc:merge3(base||{},loc,rem,'');NUBE.modo=null;
       if(NUBE.protegidos){const np=NUBE.protegidos;NUBE.protegidos=0;setTimeout(()=>toast(`Se evitó borrar ${np} registros durante la sincronización; se conservaron.`),300)}
-      if(!deepEq(res,loc)){if(editando()&&!forzar){NUBE.pend=true;break}await snapGuardar(loc.d,'Antes de recibir cambios de la nube');nubeAplicar(res,loc);try{const b=await cifrar(KEY,payload());guardarLK(JSON.stringify(caja(b)))}catch(e){}}
+      if(!deepEq(res,loc)){if(editando()&&!forzar){NUBE.pend=true;break}await snapGuardar(loc.d,'Antes de recibir cambios de la nube');nubeAplicar(res,loc);NUBE.recib=true;try{const b=await cifrar(KEY,payload());guardarLK(JSON.stringify(caja(b)))}catch(e){}}
       if(rem&&!deepEq(res.d,rem.d))await snapGuardar(rem.d,'Copia de la nube antes de guardar cambios');
       if(!rem||!deepEq(res,rem)){const box=await cifrar(KEY,res.d),p=await nubeFetch('put',{base:rver,caja:JSON.stringify(cajaDe(box,res.m)),tok});
         if(p.conflict)continue;if(!p.ok)throw p.error==='auth'?'auth':(p.error||'no se pudo guardar');rver=p.ver}
       {const nb={ver:rver,box:await cifrar(KEY,res),tab:TAB_ID};await sesOp('put',NB_TAB(),nb);await sesOp('put',LKEY+'.nb',nb)}NUBE.ver=rver;NUBE.ult=NUBE.url+'#'+rver;break}
     NUBE.t=new Date();NUBE.err='';NUBE.fallos=0;NUBE.prox=0;nubeDocsPend();
-  }catch(e){console.error('nube',e);NUBE.err=e==='auth'?'La nube no aceptó este equipo (la clave de los datos es distinta)':`Sin conexión con la nube (${nubeErrTxt(e)}). Los cambios quedan guardados en este computador y se suben solos cuando vuelva la conexión; también puede tocar «Sincronizar ahora».`;NUBE.fallos=(NUBE.fallos||0)+1;const espera=[60,120,300,600][Math.min(NUBE.fallos-1,3)]*1000;NUBE.prox=Date.now()+espera;clearTimeout(NUBE.tr);NUBE.tr=setTimeout(()=>{if(NUBE.err)nubeSync(true)},espera)}
-  finally{NUBE.ocup=false;nubeBarra();if(NUBE.pend){NUBE.pend=false;clearTimeout(NUBE.tp);NUBE.tp=setTimeout(nubeSync,4000)}}}
+    if(NUBE.manual){NUBE.manual=false;const hh=NUBE.t.toLocaleTimeString('es-CO',{hour:'numeric',minute:'2-digit'});toast(`✓ Sincronizado (${hh}). ${NUBE.recib?'Llegaron los cambios de los otros computadores y ':''}${NUBE.recib?'l':'L'}o de este computador ya está en la nube.`,7000);NUBE.recib=false}
+  }catch(e){console.error('nube',e);NUBE.err=e==='auth'?'La nube no aceptó este equipo (la clave de los datos es distinta)':`Sin conexión con la nube (${nubeErrTxt(e)}). Los cambios quedan guardados en este computador y se suben solos cuando vuelva la conexión; también puede tocar «Sincronizar ahora».`;NUBE.fallos=(NUBE.fallos||0)+1;const espera=[60,120,300,600][Math.min(NUBE.fallos-1,3)]*1000;NUBE.prox=Date.now()+espera;if(NUBE.manual){NUBE.manual=false;toast('✗ No se pudo sincronizar: '+NUBE.err,9000)}clearTimeout(NUBE.tr);NUBE.tr=setTimeout(()=>{if(NUBE.err)nubeSync(true)},espera)}
+  finally{NUBE.ocup=false;nubeBarra();{if(NUBE.manual&&(NUBE.elegir||NUBE.llave))NUBE.manual=false;const yb=$('#nbYa');if(yb&&!NUBE.manual){yb.disabled=false;yb.textContent='Sincronizar ahora'}}if(NUBE.pend){NUBE.pend=false;clearTimeout(NUBE.tp);NUBE.tp=setTimeout(nubeSync,4000)}}}
 function nubeProgramar(){if(!NUBE.url||!KEY)return;clearTimeout(NUBE.tp);NUBE.tp=setTimeout(nubeSync,2500)}
 function nubeIniciar(){if(!NUBE.url)return;clearInterval(NUBE.iv);NUBE.iv=setInterval(()=>{if(!document.hidden)nubeSync()},20000);setTimeout(nubeSync,300)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&KEY)nubeSync()});
@@ -529,7 +530,7 @@ function panelNube(){const enl=NUBE.url?nubeEnlace():'';
 function bindNube(){{const vg=$('#vgGen');if(vg)vg.onclick=()=>{if(!DEKRAW||!NUBE.url)return toast('Conecte primero la nube');const t=vincLlave();$('#vgOut').innerHTML=`<div class="row" style="gap:8px;margin-top:8px"><textarea readonly rows="3" id="vgTxt" style="flex:1;min-width:260px;font-family:monospace;font-size:.78rem">${esc(t)}</textarea><button class="free primary" id="vgCop">Copiar</button></div>`;$('#vgCop').onclick=async()=>{try{await navigator.clipboard.writeText(t);toast('Llave copiada')}catch(e){$('#vgTxt').select();document.execCommand('copy');toast('Llave copiada')}};try{bitacora('Generó la llave de vínculo con la app general')}catch(e){}}}const c=$('#nbCon');if(c)c.onclick=async()=>{const u=$('#nbUrl').value.trim();if(!NB_URL.test(u))return toast('La dirección debe ser la de la aplicación web de Apps Script y terminar en /exec');
     c.disabled=true;c.textContent='Probando…';try{const t=await nubeFetch('ver',null,u);if(!t||!t.ok)throw 0}catch(e){c.disabled=false;c.textContent='Conectar';return toast('No respondió esa dirección. Revise que la implementación diga «Cualquier usuario» y vuelva a copiar la URL.')}
     const nueva=u!==NUBE.url;NUBE.url=u;try{localStorage.setItem(NB_K,u)}catch(e){}if(nueva){await nbDel();NUBE.elegir=null;NUBE.llave=false}bitacora('Conectó la app a la nube de Google Drive');nubeIniciar();render();toast('Conectada a la nube')};
-  const y=$('#nbYa');if(y)y.onclick=()=>nubeSync(true);
+  const y=$('#nbYa');if(y)y.onclick=()=>{NUBE.manual=true;NUBE.recib=false;y.disabled=true;y.textContent='Sincronizando…';toast('Sincronizando con la nube…');nubeSync(true)};
   const f=$('#nbF');if(f)f.onclick=()=>{NUBE.askF=true;render()};const fn=$('#nbFno');if(fn)fn.onclick=()=>{NUBE.askF=false;render()};
   const fo=$('#nbFok');if(fo)fo.onclick=async()=>{fo.disabled=true;fo.textContent='Subiendo… puede tardar unos minutos';try{await nubeSubirForzado();NUBE.askF=false;render();toast('Listo: la nube quedó con los datos de este computador. En los otros elija «Usar los de la nube».')}catch(e){NUBE.askF=false;NUBE.err=nubeErrTxt(e);render();toast('No se pudo subir: '+nubeErrTxt(e))}};
   const o=$('#nbOff');if(o)o.onclick=async()=>{clearInterval(NUBE.iv);NUBE.url='';NUBE.err='';NUBE.t=null;try{localStorage.setItem(NB_K,'-')}catch(e){}await nbDel();nubeBarra();render();toast('Este computador ya no se sincroniza con la nube')};

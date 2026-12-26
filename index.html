@@ -1452,8 +1452,8 @@ function valorSemana(e,L){
 function hFestDesc(e,L){ // minutos de festivos entre semana que el turno no trabaja: descanso remunerado (cuentan para las 42 h)
   const fila=hFila(e.id,L);if(!fila||!fila.c)return 0;let m=0;
   for(let i=0;i<7;i++){const f=addDays(L,i);if(!festivo(f)||dow(f)===0)continue;if(e.ingreso&&f<e.ingreso)continue;if(e.retiro&&f>e.retiro)continue;
-    const cd=fila.c[i]||fila.t||'';if(cd==='D'||esHCod(cd)||hRango(cd,f))continue;const t=hTurno(cd)||hTurno(fila.t);if(!t)continue;const k=(dow(f)+6)%7,r=t.d[k];if(!r||!r.i||!r.f)continue;
-    let a=toMin(r.i),b=toMin(r.f);if(b<=a)b+=1440;let tot=b-a;const al=+t.alm||0;if(al&&tot>300)tot-=al;m+=tot}
+    const cd=fila.c[i]||'';if(hRango(cd,f))continue;if(cd&&cd!=='D'&&esHCod(cd))continue;if(!cd&&!fila.t&&!fila.c.some(Boolean))continue;
+    m+=Math.round((+S.config.jornada||42)/6*60)} // festivo no trabajado (descanse o no ese día): cuenta como un día de la jornada semanal (42/6 = 7 h)
   return m}
 const hCorta=t=>{let [h,m]=t.split(':').map(Number);const ap=h>=12?'pm':'am';h=h%12||12;return h+(m?':'+String(m).padStart(2,'0'):'')+ap};
 function resumenTurno(t){const g=[];t.d.forEach((r,i)=>{const k=r?hCorta(r.i)+'–'+hCorta(r.f):'descansa',u=g[g.length-1];if(u&&u.k===k)u.b=i;else g.push({a:i,b:i,k})});return g.map(x=>`${DIASL[x.a]}${x.b>x.a?'–'+DIASL[x.b]:''} ${x.k}`).join(' · ')+(t.fest?` · Fest ${hCorta(t.fest.i)}–${hCorta(t.fest.f)}`:'')}

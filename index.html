@@ -5022,7 +5022,8 @@ async function docxFirmaTH(zip){const c=S.config,m=String(c.firmaTH||'').match(/
 async function generarDocx(body,titulo,nombre,tipo,opt={}){
   const PG=opt.pg||{w:12240,h:15840,t:2000,r:1701,b:1417,l:1701,hd:600},TW=PG.w-PG.l-PG.r;
   if(typeof JSZip==='undefined'){toast('No se pudo cargar el generador de Word. Revise la conexión.');return}
-  let zip;let dz=tipo?disenoDe(tipo):null;if(dz&&MODO==='escalautos'&&!(await disTieneMembrete(dz)))dz=null;
+  let zip;let dz=tipo?disenoDe(tipo):null;if(!dz&&tipo&&tipo!=='liq'&&!opt.pg){for(const k of ['ctr','cert','liq',...Object.keys(S.config.disenos||{})]){const x=disenoDe(k);if(x){dz=x;break}}} // sin diseño propio: usa la hoja membrete subida para otro documento
+  if(dz&&MODO==='escalautos'&&!(await disTieneMembrete(dz)))dz=null;
   if(dz&&dz.tipo==='docx'){try{zip=await docxConPlantilla(dz,body,titulo)}catch(e){toast('No se pudo usar el Word del diseño; revise el archivo en Parámetros');return}}
   else if(dz&&dz.tipo==='img')zip=await docxConFondo(dz,body,opt.pg);
   else if(!dz&&!opt.pg&&tipo!=='liq'&&!(esEscM())&&(dz=await membreteAuto().catch(()=>null)))zip=await docxConFondo(dz,body,opt.pg);
@@ -6523,11 +6524,12 @@ function formContrato(e){
     comision:e.comPlan?true:/analista/i.test(e.cargo||''),comMeta:(e.comPlan&&e.comPlan.meta)||c.comMeta||10,comValor:(e.comPlan&&e.comPlan.valor)||c.comValor||'',aux:e.aux!==false&&(+e.salario||0)<=2*c.smmlv,periodicidad:c.periodicidadCtr||(UI.tipo==='mensual'?'Mensual':'Quincenal'),lugar:lugarSede(e.sede),inicio:e.ingreso||todayCO(),fin:'',durTxt:'',obra:'',
     prueba:'dos (2) meses',modalidad:'Presencial',eps:capi(e.eps||''),afp:capi(e.afp||''),ciudad:c.ciudad||'Bogotá',firma:e.ingreso||todayCO()};
 }
+function incMinHechos(){const r=[];empAll().forEach(e=>{const d=(e.docsCtr||[]).filter(d=>d.tipo==='otrosi'&&d.F&&+d.F.incMin===2027).pop();if(d)r.push([e,d])});return r}
 function incMinLista(){const an=PAR_ANIO[2026],nx=PAR_ANIO[2027];return empAll().filter(e=>e.activo!==false&&!(e.retiro&&e.retiro<'2027-01-01')&&!e.integral&&!/aprendiz/i.test(e.contrato||'')&&!(e.docsCtr||[]).some(d=>d.tipo==='otrosi'&&d.F&&+d.F.incMin===2027)&&(()=>{const s=salarioEn(e,{ini:'2026-12-31'}),s2=salarioEn(e,{ini:'2027-01-01'});return s>0&&s<=an.smmlv&&s2<=nx.smmlv})())}
 function abrirCtrEmp(id,modo,extra){UI.tab='contratos';UI.editEmp=null;render();const b=modo==='otrosi'?document.querySelector(`[data-ctotr="${id}"]`):modo==='contrato'?document.querySelector(`[data-ctnew="${id}"]`):null;if(b){b.click();if(extra&&CTU.f){Object.assign(CTU.f,extra);renderContratos()}scrollTo({top:0});return}const r=document.querySelector(`[data-ctotr="${id}"]`);if(r){r.closest('tr').scrollIntoView({block:'center'});r.closest('tr').style.background='var(--accent-soft)'}else toast('Este empleado no aparece en Contratos (revise que esté activo)')}
 function renderContratos(){
   const c=S.config,ps=plantillas(),lista=empAll().filter(e=>e.activo!==false||!e.retiro);
-  let h=`<div class="bar"><h2 class="grow">Contratos laborales y otrosíes</h2><button class="free" id="ctAll">Descargar contratos de todos (Word)</button>${(()=>{const n=incMinLista().length;return n?`<button class="free primary" id="ctInc">Otrosíes por salario mínimo 2027 (${n})</button>`:''})()}</div>
+  let h=`<div class="bar"><h2 class="grow">Contratos laborales y otrosíes</h2><button class="free" id="ctAll">Descargar contratos de todos (Word)</button>${(()=>{const n=incMinLista().length;const m=incMinHechos().length;return (n?`<button class="free primary" id="ctInc">Otrosíes por salario mínimo 2027 (${n})</button>`:'')+(m?`<button class="free" id="ctIncR">Volver a descargar otrosíes 2027 (${m})</button>`:'')})()}</div>
   <p class="note">Cada empleado tiene su contrato generado con la plantilla que le corresponde según el cargo. Puede cambiar la plantilla, revisar los datos y descargarlo en Word. Cuando cambie el salario, el cargo, la jornada o el lugar, genere un <b>otrosí</b>; queda guardado en el historial del empleado.</p>`;
   if(!c.direccion||!c.firmante)h+=`<div class="alert">Para que el encabezado del contrato salga completo, escriba la <b>dirección y el correo de la empresa</b> y <b>quién firma</b> en Parámetros y usuarios → Datos para certificados, liquidaciones y contratos.</div>`;
   const e=CTU.eid?S.emps[CTU.eid]:null;
@@ -6627,6 +6629,9 @@ function bindContratos(){
       await wordOtrosi(e,F,reg);e.salarios=(e.salarios||[]).filter(s=>s.desde!=='2027-01-01');e.salarios.push({desde:'2027-01-01',valor:nx.smmlv,motivo:'Incremento salario mínimo 2027 ('+nx.dec+')'});e.salarios.sort((a,b)=>a.desde<b.desde?-1:1);e.docsCtr=[...(e.docsCtr||[]),reg];persist('emp',e.id)}}
     finally{window.guardarArchivo=orig}
     await guardarArchivo(`OTROSIES_SALARIO_MINIMO_2027_${nrm(c.empresa||'EMPRESA').replace(/[^a-z0-9]+/gi,'_').toUpperCase()}.zip`,await zip.generateAsync({type:'blob'}));toast(`${L.length} otrosíes generados y guardados en el historial de cada empleado`);renderContratos()};
+  const incR=$('#ctIncR');if(incR)incR.onclick=async()=>{if(typeof JSZip==='undefined')return toast('No se pudo cargar el compresor. Revise la conexión.');const L=incMinHechos(),zip=new JSZip(),orig=guardarArchivo;toast(`Generando ${L.length} otrosíes…`);
+    try{window.guardarArchivo=async(n,blob)=>{zip.file(n,blob);return true};for(const [e,reg] of L)await wordOtrosi(e,reg.F,reg)}finally{window.guardarArchivo=orig}
+    await guardarArchivo(`OTROSIES_SALARIO_MINIMO_2027_${nrm(c.empresa||'EMPRESA').replace(/[^a-z0-9]+/gi,'_').toUpperCase()}.zip`,await zip.generateAsync({type:'blob'}));toast(`${L.length} otrosíes descargados de nuevo (no se crearon otrosíes nuevos)`)};
   const all=$('#ctAll');if(all)all.onclick=async()=>{if(typeof JSZip==='undefined')return toast('No se pudo cargar el compresor. Revise la conexión.');
     const lista=empAll().filter(e=>e.activo!==false&&!e.retiro),zip=new JSZip(),orig=guardarArchivo;toast(`Generando ${lista.length} contratos…`);
     try{window.guardarArchivo=async(n,blob)=>{zip.file(n,blob);return true};for(const e of lista){const F=formContrato(e),P=plantillas().find(p=>p.id===e.plantillaCtr)||plantillaSugerida(e);F.plantilla=P.id;F.tipo=P.tipo;plazoFijo(F,P);await wordContrato(e,F,P)}}

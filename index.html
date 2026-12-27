@@ -313,7 +313,13 @@ function festivosAnio(y){
   return festCache[y]=M;
 }
 function festivo(s){const n=festivosAnio(+s.slice(0,4))[s];if(n)return n;const x=(S.config.festivosExtra||[]).find(f=>f.fecha===s);return x?x.nombre||'Festivo':null}
-const esDF=s=>(dow(s)===0&&!S.config.domOrdinario)||!!festivo(s);
+const PDIA={lunes:1,martes:2,'miércoles':3,miercoles:3,jueves:4,viernes:5,'sábado':6,sabado:6};
+const pactoDesc=(e,s)=>{const p=e&&e.descPact;return p&&(p.modo==='rot'||PDIA[p.dia])&&(!p.desde||!s||s>=p.desde)?p:null}; // otrosí de día de descanso distinto al domingo vigente en la fecha
+const presDom=()=>S.config.presDom!==false; // art. 179 CST par. 3 (Ley 2466 de 2025): sin pacto escrito, el descanso obligatorio es el domingo
+/* día de descanso obligatorio o festivo: con trabajador (e) aplica su pacto escrito; sin pacto, el domingo */
+const esDF=(s,e)=>{if(festivo(s))return true;const w=dow(s);
+  if(e){const p=pactoDesc(e,s);if(p)return w!==0&&p.modo!=='rot'&&PDIA[p.dia]===w;if(w===0)return presDom()||!S.config.domOrdinario;return false}
+  return w===0&&!S.config.domOrdinario};
 
 /* ===================== configuración por defecto (Escalautos) ===================== */
 const CODIGOS_ESP=[
@@ -617,18 +623,18 @@ function rateDF(fecha){
   if(fecha<'2025-07-01')return .75;if(fecha<'2026-07-01')return .80;if(fecha<'2027-07-01')return .90;return 1;
 }
 const factorDF=f=>{const r=rateDF(f);return r+(S.config.pagarDF&&S.config.dfHoraCompleta?1:0)};
-function minutosTurno(fecha,t){
+function minutosTurno(fecha,t,eT){
   const v=variante(t,fecha);let ini=toMin(v.ini),fin=toMin(v.fin);if(fin<=ini)fin+=1440;
   const tot=fin-ini,brk=Math.min(+v.desc||0,tot),b0=ini+Math.floor((tot-brk)/2),b1=b0+brk;
   const nI=toMin(S.config.nocheIni),nF=toMin(S.config.nocheFin),out=[],fc={};
   for(let m=ini;m<fin;m++){
     if(m>=b0&&m<b1)continue;
     const off=Math.floor(m/1440),f=fc[off]||(fc[off]=addDays(fecha,off)),mm=m%1440;
-    out.push({f,noc:nI>nF?(mm>=nI||mm<nF):(mm>=nI&&mm<nF),df:esDF(f)});
+    out.push({f,noc:nI>nF?(mm>=nI||mm<nF):(mm>=nI&&mm<nF),df:esDF(f,eT)});
   }
   return out;
 }
-function minutosDia(empId,fecha){const t=turnoDe(codigo(empId,fecha));return t?minutosTurno(fecha,t):[]}
+function minutosDia(empId,fecha){const t=turnoDe(codigo(empId,fecha));return t?minutosTurno(fecha,t,S.emps[empId]):[]}
 function semana(empId,ws){
   const e=S.emps[empId]||{},lim=(e.excluido||S.config.sinExtras)?Infinity:(+S.config.jornada||42)*60,rec=[];
   for(let i=0;i<7;i++){const f=addDays(ws,i);minutosDia(empId,f).forEach(x=>{x.ext=rec.length>=lim;rec.push(x)})}
@@ -1424,22 +1430,22 @@ function hRango(code,f){
   return r&&r.i&&r.f?{i:r.i,f:r.f,s:r.s||'',t}:null;
 }
 /* minutos trabajados de una celda: descuenta el almuerzo de la fila (o el del turno) */
-function hMin(fila,f,code){
+function hMin(fila,f,code,eT){
   const r=hRango(code,f);if(!r)return [];
   let a=toMin(r.i),b=toMin(r.f);if(b<=a)b+=1440;const tot=b-a;
   let l0=-1,l1=-1;const al=!r.h&&fila&&fila.alm&&RX_HH.exec(fila.alm);
   if(al){l0=toMin(al[1]);l1=toMin(al[2]);if(l1<=l0)l1+=1440;if(l1<=a&&l0+1440<b){l0+=1440;l1+=1440}if(Math.min(l1,b)-Math.max(l0,a)<=0){l0=l1=-1}}
   if(l0<0&&!r.h){const am=r.t?(+r.t.alm||0):(fila&&fila.almMin!==undefined&&fila.almMin!==''?+fila.almMin:+(S.config.almDef??60));if(am&&tot>300){l0=a+Math.floor((tot-am)/2);l1=l0+am}}
   const nI=toMin(S.config.nocheIni),nF=toMin(S.config.nocheFin),out=[],fc={};
-  for(let m=a;m<b;m++){if(m>=l0&&m<l1)continue;const off=Math.floor(m/1440),ff=fc[off]||(fc[off]=addDays(f,off)),mm=m%1440;out.push({f:ff,noc:nI>nF?(mm>=nI||mm<nF):(mm>=nI&&mm<nF),df:esDF(ff)})}
+  for(let m=a;m<b;m++){if(m>=l0&&m<l1)continue;const off=Math.floor(m/1440),ff=fc[off]||(fc[off]=addDays(f,off)),mm=m%1440;out.push({f:ff,noc:nI>nF?(mm>=nI||mm<nF):(mm>=nI&&mm<nF),df:esDF(ff,eT)})}
   return out;
 }
 /* semana completa con tope de jornada: lo que pasa del tope es extra (no aplica a dirección, confianza y manejo) */
-const trabDesc=(fila,i)=>!!S.config.domOrdinario&&fila&&fila.dd===i&&!!fila.c&&!!fila.c[i]&&!esHCod(fila.c[i]); // trabajó el día de descanso que tenía asignado
+const trabDesc=(fila,i,e,f)=>{if(!fila||fila.dd!==i||!fila.c||!fila.c[i]||esHCod(fila.c[i]))return false;if(e){const p=pactoDesc(e,f);if(p)return p.modo==='rot';if(presDom())return false}return !!S.config.domOrdinario}; // trabajó el día de descanso que tenía asignado
 function hSemana(empId,L){
   const e=S.emps[empId]||{},fila=hFila(empId,L),sx=e.excluido||!!S.config.sinExtras,lim=sx?Infinity:(+S.config.jornada||42)*60,rec=[];if(!fila||!fila.c)return rec;
   const top=sx?Infinity:(+S.config.topeDia||9)*60;let ord=0;
-  for(let i=0;i<7;i++){const f=addDays(L,i);if(e.ingreso&&f<e.ingreso)continue;if(e.retiro&&f>e.retiro)continue;let d=0;const td=trabDesc(fila,i);hMin(fila,f,fila.c[i]).forEach(x=>{if(td){x.df=true;x.desc=true}x.ext=d>=top||ord>=lim;d++;if(!x.ext)ord++;rec.push(x)})}
+  for(let i=0;i<7;i++){const f=addDays(L,i);if(e.ingreso&&f<e.ingreso)continue;if(e.retiro&&f>e.retiro)continue;let d=0;const td=trabDesc(fila,i,e,f);hMin(fila,f,fila.c[i],e).forEach(x=>{if(td){x.df=true;x.desc=true}x.ext=d>=top||ord>=lim;d++;if(!x.ext)ord++;rec.push(x)})}
   return rec;
 }
 function valorSemana(e,L){
@@ -1512,7 +1518,7 @@ function renderHor(){
       if(e.excluido)pills.push('<span class="pill mute">Dirección y confianza: sin extras</span>');
       if(e.sinRecDF)pills.push('<span class="pill mute">Sin recargo dominical (acuerdo)</span>');
       if(o.ext)pills.push(`<span class="pill warn">${hrs(o.ext)} h extra</span>`);
-      if(S.config.domOrdinario&&domT&&!e.descPact&&!e.excluido)pills.push('<span class="pill bad" title="Sin pacto escrito, la ley presume que su descanso es el domingo (art. 179 CST, par. 3). Genere el otrosí en Contratos.">Sin otrosí de día de descanso: el domingo causa recargo</span>');if(S.config.domOrdinario&&fila.c.some((x,i)=>trabDesc(fila,i)))pills.push('<span class="pill warn">Trabajó su día de descanso: se paga recargo</span>');
+      if(S.config.domOrdinario&&domT&&!pactoDesc(e,L)&&!e.excluido)pills.push(`<span class="pill bad" title="Sin pacto escrito, la ley presume que su descanso es el domingo (art. 179 CST, par. 3). Genere el otrosí en Contratos.">Sin otrosí de día de descanso: ${presDom()?'el domingo se paga con recargo':'el domingo causa recargo'}</span>`);if(fila.c.some((x,i)=>trabDesc(fila,i,e,addDays(L,i))))pills.push('<span class="pill warn">Trabajó su día de descanso: se paga recargo</span>');
       if(domT&&!fila.c.includes('D')&&!S.config.domOrdinario)pills.push('<span class="pill warn">Debe descanso compensatorio</span>');
       if(!pills.length)pills.push('<span class="pill good">OK</span>')}
     h+=`<td class="n">${o.min?hrs(o.min):'—'}${o.fest?`<div class="status" title="Festivo entre semana que no se trabaja: descanso remunerado">+ ${hrs(o.fest)} festivo = ${hrs(o.min+o.fest)}</div>`:''}</td><td class="n">${e.sinRecDF?'<span class="status">No aplica</span>':o.df?'<b>'+hrs(o.df)+'</b>':'—'}</td><td class="n">${o.ext?hrs(o.ext):'—'}</td><td><div class="sum">${pills.join(' ')}</div></td></tr>`;
@@ -1657,6 +1663,7 @@ function editorTurnos(){
   h+=`</tbody></table></div><div class="bar" style="margin-top:10px"><button id="htAdd">Agregar turno</button><button class="primary" id="htSave">Guardar turnos</button>
    <label class="chk"><input type="checkbox" id="htSinExt" ${S.config.sinExtras?'checked':''}> Sin horas extras: todos trabajan la jornada ordinaria de ${esc(S.config.jornada||42)} horas semanales; las horas de domingo y festivo se pagan solo con el recargo dominical y festivo</label>
    <label class="chk"><input type="checkbox" id="htDom" ${S.config.domOrdinario?'checked':''}> Trabajadores de domingo a domingo con descanso compensatorio entre semana: el domingo es día ordinario (se pagan festivos, el día de descanso si lo trabaja y el recargo nocturno)</label>
+   <label class="chk" title="Artículo 179 del CST, parágrafo 3, modificado por el artículo 14 de la Ley 2466 de 2025"><input type="checkbox" id="htPres" ${S.config.presDom!==false?'checked':''}> Solo es día ordinario el domingo de quien tiene otrosí de día de descanso distinto al domingo; sin ese pacto escrito, el domingo es su descanso y se paga con recargo (art. 179 CST, par. 3)</label>
    <span style="display:flex;gap:6px;align-items:center;font-size:.86rem">Rotación semanal entre <select id="htR0">${T.map(t=>`<option${(S.config.hrot||['AP','CI'])[0]===t.code?' selected':''}>${esc(t.code)}</option>`).join('')}</select> y <select id="htR1">${T.map(t=>`<option${(S.config.hrot||['AP','CI'])[1]===t.code?' selected':''}>${esc(t.code)}</option>`).join('')}</select></span></div>`;
   return h;
 }
@@ -1878,7 +1885,7 @@ function bindHor(){
   if(UI.hv==='tur'){
     document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const {out}=leerTurnos();out.splice(+b.dataset.del,1);S.config.hturnos=out;re()});
     $('#htAdd').onclick=()=>{const {out}=leerTurnos();out.push({code:'',nombre:'',color:PAL[out.length%PAL.length],alm:60,almH:'',d:[null,null,null,null,null,null,null],fest:null});S.config.hturnos=out;re();const ins=document.querySelectorAll('#htTab [data-k="code"]');if(ins.length)ins[ins.length-1].focus()};
-    $('#htSave').onclick=()=>{const {out,err}=leerTurnos();if(err){toast(err);return}if(!out.length){toast('Deje al menos un turno');return}S.config.hturnos=out;S.config.hrot=[$('#htR0').value,$('#htR1').value];S.config.domOrdinario=$('#htDom').checked;S.config.sinExtras=$('#htSinExt').checked;persist('config');re();toast('Turnos guardados')};
+    $('#htSave').onclick=()=>{const {out,err}=leerTurnos();if(err){toast(err);return}if(!out.length){toast('Deje al menos un turno');return}S.config.hturnos=out;S.config.hrot=[$('#htR0').value,$('#htR1').value];S.config.domOrdinario=$('#htDom').checked;{const pr=$('#htPres');if(pr)S.config.presDom=pr.checked;}S.config.sinExtras=$('#htSinExt').checked;persist('config');re();toast('Turnos guardados')};
     return}
   $('#hPrev').onclick=()=>{UI.hw=addDays(UI.hw,-7);saveUI();re()};$('#hNext').onclick=()=>{UI.hw=addDays(UI.hw,7);saveUI();re()};$('#hHoy').onclick=()=>{UI.hw=lunesDe(todayCO());saveUI();re()};
   const L=UI.hw;
@@ -6524,12 +6531,13 @@ function formContrato(e){
     comision:e.comPlan?true:/analista/i.test(e.cargo||''),comMeta:(e.comPlan&&e.comPlan.meta)||c.comMeta||10,comValor:(e.comPlan&&e.comPlan.valor)||c.comValor||'',aux:e.aux!==false&&(+e.salario||0)<=2*c.smmlv,periodicidad:c.periodicidadCtr||(UI.tipo==='mensual'?'Mensual':'Quincenal'),lugar:lugarSede(e.sede),inicio:e.ingreso||todayCO(),fin:'',durTxt:'',obra:'',
     prueba:'dos (2) meses',modalidad:'Presencial',eps:capi(e.eps||''),afp:capi(e.afp||''),ciudad:c.ciudad||'Bogotá',firma:e.ingreso||todayCO()};
 }
+function descSinPacto(){return empAll().filter(e=>e.activo!==false&&!e.retiro&&!e.excluido&&!e.descPact)}
 function incMinHechos(){const r=[];empAll().forEach(e=>{const d=(e.docsCtr||[]).filter(d=>d.tipo==='otrosi'&&d.F&&+d.F.incMin===2027).pop();if(d)r.push([e,d])});return r}
 function incMinLista(){const an=PAR_ANIO[2026],nx=PAR_ANIO[2027];return empAll().filter(e=>e.activo!==false&&!(e.retiro&&e.retiro<'2027-01-01')&&!e.integral&&!/aprendiz/i.test(e.contrato||'')&&!(e.docsCtr||[]).some(d=>d.tipo==='otrosi'&&d.F&&+d.F.incMin===2027)&&(()=>{const s=salarioEn(e,{ini:'2026-12-31'}),s2=salarioEn(e,{ini:'2027-01-01'});return s>0&&s<=an.smmlv&&s2<=nx.smmlv})())}
 function abrirCtrEmp(id,modo,extra){UI.tab='contratos';UI.editEmp=null;render();const b=modo==='otrosi'?document.querySelector(`[data-ctotr="${id}"]`):modo==='contrato'?document.querySelector(`[data-ctnew="${id}"]`):null;if(b){b.click();if(extra&&CTU.f){Object.assign(CTU.f,extra);renderContratos()}scrollTo({top:0});return}const r=document.querySelector(`[data-ctotr="${id}"]`);if(r){r.closest('tr').scrollIntoView({block:'center'});r.closest('tr').style.background='var(--accent-soft)'}else toast('Este empleado no aparece en Contratos (revise que esté activo)')}
 function renderContratos(){
   const c=S.config,ps=plantillas(),lista=empAll().filter(e=>e.activo!==false||!e.retiro);
-  let h=`<div class="bar"><h2 class="grow">Contratos laborales y otrosíes</h2><button class="free" id="ctAll">Descargar contratos de todos (Word)</button>${(()=>{const n=incMinLista().length;const m=incMinHechos().length;return (n?`<button class="free primary" id="ctInc">Otrosíes por salario mínimo 2027 (${n})</button>`:'')+(m?`<button class="free" id="ctIncR">Volver a descargar otrosíes 2027 (${m})</button>`:'')})()}</div>
+  let h=`<div class="bar"><h2 class="grow">Contratos laborales y otrosíes</h2><button class="free" id="ctAll">Descargar contratos de todos (Word)</button>${(()=>{const n=incMinLista().length;const m=incMinHechos().length,ds=descSinPacto().length;return (ds&&S.config.domOrdinario?`<span style="display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap" title="Art. 179 CST, par. 3 (Ley 2466 de 2025): para que el domingo sea día ordinario, el día de descanso distinto al domingo debe pactarse por escrito"><select id="ctDescM" aria-label="Día de descanso"><option value="rot">Descanso rotativo según programación</option>${['lunes','martes','miércoles','jueves','viernes','sábado'].map(d=>`<option value="${d}">Fijo: ${d}</option>`).join('')}</select><label style="font-size:.85rem">antelación <input id="ctDescA" type="number" min="1" value="7" style="width:54px"> días</label><label style="font-size:.85rem">desde <input id="ctDescD" type="date" value="${todayCO()}"></label><button class="free primary" id="ctDesc">Otrosíes de día de descanso (${ds} sin pacto)</button></span>`:'')+(n?`<button class="free primary" id="ctInc">Otrosíes por salario mínimo 2027 (${n})</button>`:'')+(m?`<button class="free" id="ctIncR">Volver a descargar otrosíes 2027 (${m})</button>`:'')})()}</div>
   <p class="note">Cada empleado tiene su contrato generado con la plantilla que le corresponde según el cargo. Puede cambiar la plantilla, revisar los datos y descargarlo en Word. Cuando cambie el salario, el cargo, la jornada o el lugar, genere un <b>otrosí</b>; queda guardado en el historial del empleado.</p>`;
   if(!c.direccion||!c.firmante)h+=`<div class="alert">Para que el encabezado del contrato salga completo, escriba la <b>dirección y el correo de la empresa</b> y <b>quién firma</b> en Parámetros y usuarios → Datos para certificados, liquidaciones y contratos.</div>`;
   const e=CTU.eid?S.emps[CTU.eid]:null;
@@ -6629,6 +6637,12 @@ function bindContratos(){
       await wordOtrosi(e,F,reg);e.salarios=(e.salarios||[]).filter(s=>s.desde!=='2027-01-01');e.salarios.push({desde:'2027-01-01',valor:nx.smmlv,motivo:'Incremento salario mínimo 2027 ('+nx.dec+')'});e.salarios.sort((a,b)=>a.desde<b.desde?-1:1);e.docsCtr=[...(e.docsCtr||[]),reg];persist('emp',e.id)}}
     finally{window.guardarArchivo=orig}
     await guardarArchivo(`OTROSIES_SALARIO_MINIMO_2027_${nrm(c.empresa||'EMPRESA').replace(/[^a-z0-9]+/gi,'_').toUpperCase()}.zip`,await zip.generateAsync({type:'blob'}));toast(`${L.length} otrosíes generados y guardados en el historial de cada empleado`);renderContratos()};
+  const dsc=$('#ctDesc');if(dsc)dsc.onclick=async()=>{if(typeof JSZip==='undefined')return toast('No se pudo cargar el compresor. Revise la conexión.');const L=descSinPacto(),zip=new JSZip(),orig=guardarArchivo,md=$('#ctDescM').value,ant=+$('#ctDescA').value||0,desde=$('#ctDescD').value||todayCO();if(md==='rot'&&!(ant>0))return toast('Escriba con cuántos días de antelación se entrega la programación');toast(`Generando ${L.length} otrosíes…`);
+    const oD=OTR.find(o=>o.k==='cDesc');
+    try{window.guardarArchivo=async(n,blob)=>{zip.file(n,blob);return true};for(const e of L){const F0=formContrato(e),F={...F0,desde,firma:todayCO(),cDesc:true,descModo:md==='rot'?'rot':'fijo',descDia:md==='rot'?'':md,descAnt:ant,aplicar:true},n=(e.docsCtr||[]).filter(d=>d.tipo==='otrosi').length+1,reg={id:'d'+Date.now().toString(36)+n+e.id.slice(-3),tipo:'otrosi',n,fecha:F.firma,F};
+      await wordOtrosi(e,F,reg);oD.aplicar(F,e);e.docsCtr=[...(e.docsCtr||[]),reg];persist('emp',e.id)}}
+    finally{window.guardarArchivo=orig}
+    await guardarArchivo(`OTROSIES_DIA_DE_DESCANSO_${nrm(c.empresa||'EMPRESA').replace(/[^a-z0-9]+/gi,'_').toUpperCase()}.zip`,await zip.generateAsync({type:'blob'}));toast(`${L.length} otrosíes de día de descanso generados. Cuando los firmen, el domingo queda como día ordinario desde el ${fCorta(desde)}.`);renderContratos()};
   const incR=$('#ctIncR');if(incR)incR.onclick=async()=>{if(typeof JSZip==='undefined')return toast('No se pudo cargar el compresor. Revise la conexión.');const L=incMinHechos(),zip=new JSZip(),orig=guardarArchivo;toast(`Generando ${L.length} otrosíes…`);
     try{window.guardarArchivo=async(n,blob)=>{zip.file(n,blob);return true};for(const [e,reg] of L)await wordOtrosi(e,reg.F,reg)}finally{window.guardarArchivo=orig}
     await guardarArchivo(`OTROSIES_SALARIO_MINIMO_2027_${nrm(c.empresa||'EMPRESA').replace(/[^a-z0-9]+/gi,'_').toUpperCase()}.zip`,await zip.generateAsync({type:'blob'}));toast(`${L.length} otrosíes descargados de nuevo (no se crearon otrosíes nuevos)`)};
@@ -9056,7 +9070,7 @@ function asDia(e,f){
   for(let x=E;x<X;x++){
     if(l0>=0&&x>=l0&&x<l1)continue;o.trab++;
     if(p.nov||p.sin||(prog&&x>=p.a&&x<p.b))continue;
-    const ff=addDays(f,Math.floor(x/1440)),mm=x%1440,it={noc:nI>nF?(mm>=nI||mm<nF):(mm>=nI&&mm<nF),df:esDF(ff)};
+    const ff=addDays(f,Math.floor(x/1440)),mm=x%1440,it={noc:nI>nF?(mm>=nI||mm<nF):(mm>=nI&&mm<nF),df:esDF(ff,e)};
     (prog&&x<p.a?o.pre:o.post).push(it);
   }
   if(o.pre.length<C.umbral)o.pre=[];if(o.post.length<C.umbral)o.post=[];o.ext=o.pre.concat(o.post);

@@ -749,6 +749,7 @@ function liquidar0(e,P){
   // días 1 y 2 de la incapacidad general (a cargo del empleador): al 100% del salario si gana menos de 2 SMMLV; no aplica a prórrogas
   R.incD2=R.incBase&&sal<2*c.smmlv?Math.min(2,Math.max(0,ig-nv(N.igp))):0;
   R.incap=R.incBase?RD(vd*R.incD2)+RD(Math.max(R.incBase.dia*c.pIncGen/100,c.smmlv/30)*(ig-R.incD2))+RD(Math.max(R.incBase.dia,c.smmlv/30)*il):RD(Math.min(vd,Math.max(vd*c.pIncGen/100,c.smmlv/30))*ig)+RD(vd*il);
+  if(N.incV!==undefined&&N.incV!==''&&!isNaN(+N.incV)){R.incap=Math.max(0,Math.round(+N.incV));R.incManual=true} // valor de la incapacidad escrito a mano (p. ej., tal como se reportó en la PILA)
   R.aplicaAux=e.aux!==false&&sal<=2*c.smmlv;
   R.auxT=R.aplicaAux?RD(c.aux/30*R.dias):0;
   R.recNoc=RD(R.v.recNoc);R.recDF=RD(R.v.recDF);R.recDFAuto=R.recDF;if(N.vdf!==undefined&&N.vdf!==''&&!isNaN(+N.vdf)){R.recDF=Math.max(0,Math.round(+N.vdf));R.recDFManual=true}R.extD=RD(R.v.extD);R.extN=RD(R.v.ext-R.v.extD);R.ext=R.extD+R.extN;
@@ -9090,7 +9091,7 @@ function renderPicker(){if(typeof NOM_IMP!=='undefined'&&NOM_IMP.length)nomImpCr
     const lista=d.empresas?Object.values(d.empresas):[d];sync();let n=0;
     lista.forEach(x=>{const cfg={...structuredClone(DEF_CONFIG),...(x.config||{})};if(!cfg.logo&&(j.modo==='escalautos'||/901\.?594\.?919/.test(cfg.nit||''))&&LOGO_ESC)cfg.logo=LOGO_ESC;
       const nit=(cfg.nit||'').replace(/\D/g,''),ya=nit&&Object.keys(DATA.empresas).find(k=>(DATA.empresas[k].config.nit||'').replace(/\D/g,'')===nit);
-      if(ya){impUnir(DATA.empresas[ya],x,cfg)}else DATA.empresas['e'+Date.now().toString(36)+n]={config:cfg,emps:x.emps||{},cuentas:x.cuentas||{},nov:x.nov||{},liq:x.liq||{},prest:x.prest||{},cierres:x.cierres||{}};n++});
+      if(ya){impUnir(DATA.empresas[ya],x,cfg)}else DATA.empresas['e'+Date.now().toString(36)+n]={...x,config:cfg,emps:x.emps||{},cuentas:x.cuentas||{},nov:x.nov||{},liq:x.liq||{},prest:x.prest||{},cierres:x.cierres||{}};n++});
     saveLocal();renderPicker();toast(n===1?'Empresa cargada':`${n} empresas cargadas`)};r.readAsText(f)};
   {const vk=$('#vkOk');if(vk)vk.onclick=async()=>{let j;try{j=vincLeer($('#vkTxt').value)}catch(e){return toast(e)}DATA.vinc=DATA.vinc||{};if(Object.values(DATA.vinc).some(L=>L.w===j.w&&L.u===j.u))return toast('Esa empresa ya está vinculada');
     sync();const nit=String(j.nit||'').replace(/\D/g,''),ya=nit&&Object.keys(DATA.empresas).find(k=>!DATA.vinc[k]&&String(DATA.empresas[k].config.nit||'').replace(/\D/g,'')===nit);if(ya&&!confirm(`Ya existe ${DATA.empresas[ya].config.empresa} en esta lista (mismo NIT). Se agregará la versión vinculada como otra empresa; la que ya existe no se modifica. ¿Continuar?`))return;

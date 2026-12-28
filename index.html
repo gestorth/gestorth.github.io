@@ -672,13 +672,13 @@ function totFila(R,N,c,P,e,sal,diasBase){ // totales, aportes y provisiones de u
   R.dev=R.devSal+R.auxT+R.nsal;
   R.ibc=R0(Math.min(25*c.smmlv,R.devSal));
   const ibcMes=P.tipo==='mensual'?R.ibc:R.ibc*2,xs=ibcMes/c.smmlv;
-  R.salud=C100(R.ibc*c.salud/100);R.pension=C100(R.ibc*c.pension/100);
+  R.salud=C100(R.ibc*tSaludTrab(ibcMes,c)/100);R.pension=C100(R.ibc*c.pension/100);
   const tf=xs<4?0:xs<16?.01:xs<17?.012:xs<18?.014:xs<19?.016:xs<20?.018:.02;R.fsp=tf?C100(R.ibc*tf):0;
   R.dedAuto={salud:R.salud,pension:R.pension,fsp:R.fsp};R.dedManual=[];[['salM','salud'],['penM','pension'],['fspM','fsp']].forEach(([k,d])=>{if(N[k]!==undefined&&N[k]!==''&&!isNaN(+N[k])){R[d]=Math.max(0,Math.round(+N[k]));R.dedManual.push(d)}});
   R.ret=nv(N.ret);R.pre=nv(N.pre);R.emb=nv(N.emb);R.ant=nv(N.ant);R.otr=nv(N.otr);
   R.ded=R.salud+R.pension+R.fsp+R.ret+R.pre+R.emb+R.ant+R.otr;R.netoExacto=R.dev-R.ded;R.neto=N.netoEx?R0(R.netoExacto):RDN(R.netoExacto);R.ajNeto=R.neto-R.netoExacto;
-  const exo=c.exonerado&&ibcMes<10*c.smmlv,cl=e.arl||c.arlDef||'II';
-  R.ap={salud:exo?0:C100(R.ibc*.085),pension:C100(R.ibc*.12),arl:C100(R.ibc*(c.arl[cl]??1.044)/100),caja:C100(R.ibc*c.caja/100),sena:exo?0:C100(R.ibc*.02),icbf:exo?0:C100(R.ibc*.03)};
+  const AX=apExo(R.ibc,ibcMes,c),cl=e.arl||c.arlDef||'II';
+  R.ap={salud:AX.salud,pension:C100(R.ibc*.12),arl:C100(R.ibc*(c.arl[cl]??1.044)/100),caja:C100(R.ibc*c.caja/100),sena:AX.sena,icbf:AX.icbf};
   R.apTot=Object.values(R.ap).reduce((a,b)=>a+b,0);
   R.basePrest=R.devSal+R.auxT;
   if(c.red100){R.pr={ces:RD(R.basePrest/12)};R.pr.int=RD(R.pr.ces*.12);R.pr.prima=RD(R.basePrest/12);R.pr.vac=RD((R.basico+R.recNoc+R.vacP)/24);R.pr.baseVac=R.basico+R.recNoc+R.vacP}else{R.pr={ces:RD(R.basePrest*.0833)};R.pr.int=RD(R.pr.ces*.12);R.pr.prima=RD(R.basePrest*.0833);R.pr.vac=RD(sal*.0417*diasBase/30);R.pr.baseVac=sal*diasBase/30;}
@@ -686,7 +686,15 @@ function totFila(R,N,c,P,e,sal,diasBase){ // totales, aportes y provisiones de u
   R.costo=R.dev+R.apTot+R.prTot;
   return R}
 const PAR_ANIO={2025:{smmlv:1423500,aux:200000},2026:{smmlv:1750905,aux:249095,dec:'Decreto 1469 de 2025',decAux:'Decreto 1470 de 2025'},2027:{smmlv:1927746,aux:294254,dec:'Decreto 1985 del 23 de diciembre de 2026',decAux:'Decreto 1986 del 23 de diciembre de 2026'}};
-function conAnio(y,fn){const t=PAR_ANIO[+y],c=S.config;if(!t||!c)return fn();const s0=c.smmlv,a0=c.aux;c.smmlv=t.smmlv;c.aux=t.aux;try{return fn()}finally{c.smmlv=s0;c.aux=a0}}
+let ANIO_CTX=0;
+/* Ley 2646 de 2026 (Rescate Económico), arts. 23 y 25: desde el 1-ene-2027 */
+const L2646=()=>(ANIO_CTX||+todayCO().slice(0,4))>=2027;
+function tSaludTrab(ibcMes,c){if(!L2646())return c.salud;const x=ibcMes/c.smmlv;return x<=3?c.salud:x<=4?4.5:x<=10?5.5:x<=20?6:6.5} // art. 204 Ley 100 (art. 25 Ley 2646): tabla progresiva del trabajador
+function apExo(ibc,ibcMes,c,base2){base2=base2??ibc;if(!L2646()){const exo=!!c.exonerado&&ibcMes<10*c.smmlv;return {exo,salud:exo?0:C100(ibc*.085),sena:exo?0:C100(base2*.02),icbf:exo?0:C100(base2*.03)}}
+  if(!c.exonerado)return {exo:false,salud:C100(ibc*.085),sena:C100(base2*.02),icbf:C100(base2*.03)};
+  const fr=ibcMes>3*c.smmlv?(ibcMes-3*c.smmlv)/ibcMes:0; // art. 114-1 E.T. (art. 23 Ley 2646): exonerado hasta 3 SMMLV; sobre el exceso 15 % salud, 5 % ICBF, 3 % SENA
+  return {exo:fr===0,marg:fr>0,salud:fr?C100(ibc*fr*.15):0,sena:fr?C100(base2*fr*.03):0,icbf:fr?C100(base2*fr*.05):0}}
+function conAnio(y,fn){const t=PAR_ANIO[+y],c=S.config;const ay0=ANIO_CTX;ANIO_CTX=+y||0;try{if(!t||!c)return fn();const s0=c.smmlv,a0=c.aux;c.smmlv=t.smmlv;c.aux=t.aux;try{return fn()}finally{c.smmlv=s0;c.aux=a0}}finally{ANIO_CTX=ay0}}
 function liquidar(e,P){return conAnio(String(P&&P.ini||'').slice(0,4),()=>liquidar0(e,P))}
 function liquidar0(e,P){
   const segs=segmentosSal(e,P),dS=segs.reduce((a,x)=>a+x.d,0);
@@ -3238,7 +3246,7 @@ function renderDetalle(r,P){
   <p class="status" style="margin:0 0 10px">${esc(c.empresa)} · ${tituloP(P)} · ${esc(r.e.cargo||'')} · ${esc(r.e.sede||'')}${cu.cuenta?` · ${esc(cu.banco||'')} ${esc(cu.tipoCuenta||'')} ${esc(cu.cuenta)}`:''}</p>
   <div class="colilla">
     <div><h4>Devengado</h4><dl>${L(`Salario básico (${r.dias} días)`,r.basico)}${r.segs&&r.segs.length>1?r.segs.map(x=>`<dt style="padding-left:12px">· ${x.d} días a ${money(x.sal)} (${fd(x.desde)}–${fd(x.hasta)})</dt><dd>${money(x.sal/30*x.d)}</dd>`).join(''):''}${L(`Auxilio de transporte`,r.auxT)}${L(`Recargo dominical/festivo (${hrs(H.df*60)} h)`,r.recDF)}${L(`Recargo nocturno`,r.recNoc)}${L(`Horas extra (${hrs((H.hed+H.hen+H.hedf+H.hendf)*60)} h)`,r.ext)}${L('Comisiones / bonificación salarial',r.com)}${L(`Vacaciones (${r.d.vac} días)`,r.vacP)}${L(`Incapacidades (${r.d.ig+r.d.il} días)`,r.incap)}${L(`Licencia remunerada (${r.d.lr} días)`,r.lrP)}${r.prAj?L('Ajuste prima de servicios',r.prAj)+L('Pagos no salariales',r.nsal-r.prAj):L('Pagos no salariales',r.nsal)}<dt class="t">Total devengado</dt><dd class="t">${money(r.dev)}</dd></dl></div>
-    <div><h4>Deducciones</h4><dl><dt>Salud ${c.salud}%</dt><dd>${money(r.salud)}</dd><dt>Pensión ${c.pension}%</dt><dd>${money(r.pension)}</dd>${L('Fondo de solidaridad pensional',r.fsp)}${L('Retención en la fuente',r.ret)}${L('Préstamos',r.pre)}${L('Embargos',r.emb)}${L('Anticipos',r.ant)}${L('Otros descuentos',r.otr)}<dt class="t">Total deducciones</dt><dd class="t">${money(r.ded)}</dd><dt class="t">Neto a pagar</dt><dd class="t">${money(r.neto)}</dd></dl></div>
+    <div><h4>Deducciones</h4><dl><dt>Salud ${String(r.ibc?Math.round(r.salud/r.ibc*1000)/10:c.salud).replace('.',',')}%</dt><dd>${money(r.salud)}</dd><dt>Pensión ${c.pension}%</dt><dd>${money(r.pension)}</dd>${L('Fondo de solidaridad pensional',r.fsp)}${L('Retención en la fuente',r.ret)}${L('Préstamos',r.pre)}${L('Embargos',r.emb)}${L('Anticipos',r.ant)}${L('Otros descuentos',r.otr)}<dt class="t">Total deducciones</dt><dd class="t">${money(r.ded)}</dd><dt class="t">Neto a pagar</dt><dd class="t">${money(r.neto)}</dd></dl></div>
     <div><h4>Novedades del periodo</h4><dl><dt>Días base</dt><dd>${r.d.base}</dd><dt>Licencia no remunerada / ausencia</dt><dd>${r.d.lnr-(r.d.fi||0)-(r.d.fdom||0)}</dd>${r.d.fi?`<dt>Faltas injustificadas</dt><dd>${r.d.fi}</dd><dt>Dominicales descontados</dt><dd>${r.d.fdom||0}</dd>`:''}<dt>Incapacidad general</dt><dd>${r.d.ig}</dd><dt>Incapacidad laboral</dt><dd>${r.d.il}</dd><dt>Salario del periodo</dt><dd>${money(r.sal)}</dd><dt>Valor hora ordinaria</dt><dd>${money(r.sal/(c.jornada*5))}</dd></dl>${r.N.obs?`<p class="note">${esc(r.N.obs)}</p>`:''}</div>
   </div>
   ${rows?`<div class="scroll"><table><thead><tr><th>Día</th><th>Turno</th><th class="n">Horario</th><th class="n">Horas</th><th>Dom/fest</th></tr></thead><tbody>${rows}</tbody></table></div>`:''}</div>`;
@@ -4613,11 +4621,11 @@ function pilaMes0(mes){
     let ibcCcf=Math.ceil(Math.max(0,Math.min(tope,dev-SV('incap'))));
     if(ov('ibc')){const n=Math.max(0,Math.round(+OV.ibc));ibcArl=ibc?Math.round(ibcArl*n/ibc):0;ibcCcf=ibc?Math.round(ibcCcf*n/ibc):n;ibc=n}
     if(ov('diasArl'))ibcArl=diasArl&&dias?Math.ceil(Math.min(tope,ibc*Math.min(diasArl,dias)/dias)):0;
-    const exo=!!c.exonerado&&ibc<10*c.smmlv,xs=ibc/c.smmlv,tf=xs<4?0:xs<16?.01:xs<17?.012:xs<18?.014:xs<19?.016:xs<20?.018:.02;
+    const AX=apExo(ibc,ibc,c,ibcCcf),exo=AX.exo,xs=ibc/c.smmlv,tf=xs<4?0:xs<16?.01:xs<17?.012:xs<18?.014:xs<19?.016:xs<20?.018:.02;
     const cl=OV.cl||e.arl||c.arlDef||'II',tarArl=c.arl[cl]??1.044;
-    const ap={saludEmp:C100(ibc*c.salud/100)};ap.salud=C100(ibc*(exo?c.salud:c.salud+8.5)/100);ap.saludPat=ap.salud-ap.saludEmp;
+    const ap={saludEmp:C100(ibc*tSaludTrab(ibc,c)/100)};ap.salud=ap.saludEmp+AX.salud;ap.saludPat=AX.salud;
     ap.penEmp=C100(ibc*c.pension/100);ap.pension=C100(ibc*(c.pension+12)/100);ap.penPat=ap.pension-ap.penEmp;ap.fsp=tf?C100(ibc*tf):0;
-    ap.arl=ibcArl?C100(ibcArl*tarArl/100):0;ap.ccf=C100(ibcCcf*c.caja/100);ap.sena=exo?0:C100(ibcCcf*.02);ap.icbf=exo?0:C100(ibcCcf*.03);
+    ap.arl=ibcArl?C100(ibcArl*tarArl/100):0;ap.ccf=C100(ibcCcf*c.caja/100);ap.sena=AX.sena;ap.icbf=AX.icbf;
     const editados=[];['salud','pension','fsp','arl','ccf','sena','icbf'].forEach(k=>{if(ov(k)){ap[k]=Math.max(0,Math.round(+OV[k]));editados.push(k)}});['ibc','dias','diasArl','saludEmp','penEmp'].forEach(k=>{if(ov(k))editados.push(k)});if(OV.cl)editados.push('cl');
     if(ov('saludEmp'))ap.saludEmp=Math.max(0,Math.round(+OV.saludEmp));if(ov('penEmp'))ap.penEmp=Math.max(0,Math.round(+OV.penEmp));ap.saludEmp=Math.min(ap.saludEmp,ap.salud);ap.penEmp=Math.min(ap.penEmp,ap.pension);ap.saludPat=ap.salud-ap.saludEmp;ap.penPat=ap.pension-ap.penEmp;
     /* licencia no remunerada: el empleador cotiza su parte de pensión (12%) y de salud (8,5%, 0 si está exonerado) sobre el salario de esos días */
@@ -4656,7 +4664,7 @@ function renderPila(){
   const c=S.config;PL.mes=PL.mes||UI.mes;PL.ed=!!PERM.write;const X=pilaMes(PL.mes),[y,m]=PL.mes.split('-').map(Number);
   let h=`<div class="bar"><h2 class="grow">Planilla de aportes (PILA) · ${MESESL[m-1]} ${y}</h2><input class="free" type="month" id="plMes" value="${PL.mes}" aria-label="Mes"><button class="free" id="plXls">Descargar Excel de la planilla</button><button class="free" id="plTxt">Archivo plano Mi Planilla</button>${PERM.write?'<label style="cursor:pointer"><input type="file" id="plImp" accept=".xlsx,.xls" hidden><span class="btn free" style="display:inline-block;border:1px solid var(--line);border-radius:7px;padding:7px 12px;background:var(--surface)">Cargar planilla liquidada (Excel)</span></label>':''}</div>${UI.plImp?`<div class="alert info"><b>Se cargó la planilla liquidada «${esc(UI.plImp.archivo)}»: ${UI.plImp.n} cotizantes.</b> Días, IBC y aportes quedaron iguales a los del operador (total del archivo ${money(UI.plImp.tot)}).${UI.plImp.no.length?`<br>Cédulas del archivo que no están en la app: ${esc(UI.plImp.no.join(', '))}.`:''}${UI.plImp.sobran.length?`<br>Están en la planilla de la app pero no en el archivo: ${esc(UI.plImp.sobran.join(', '))}.`:''}</div>`:''}
   <p class="note">Liquidación mensual de los aportes a seguridad social y parafiscales con la nómina del mes (${X.tipos.length>1?'suma de las dos quincenas':'nómina mensual'}; si la nómina está guardada se usan los valores guardados). Los aportes se redondean al múltiplo de 100 superior y el IBC al peso, como en la PILA. Con este resumen paga en su operador (SOI, Aportes en Línea, Mi Planilla, etc.).</p>
-  <div class="alert ${c.exonerado?'info':''}">${c.exonerado?`<b>Empresa exonerada de aportes (art. 114-1 E.T.):</b> no paga salud del empleador (8,5 %), SENA ni ICBF por los trabajadores que devengan menos de 10 SMMLV (${money(10*c.smmlv)} al mes). Sí paga pensión, ARL y caja de compensación.`:'<b>La empresa no está marcada como exonerada:</b> paga salud del empleador 8,5 %, SENA 2 % e ICBF 3 %.'} ${esAdmin()?'Esto se cambia en Parámetros y usuarios.':''}</div>`;
+  <div class="alert ${c.exonerado?'info':''}">${c.exonerado?`${L2646()?`<b>Empresa exonerada (art. 114-1 E.T., modificado por la Ley 2646 de 2026, desde el 1 de enero de 2027):</b> no paga salud del empleador, SENA ni ICBF por los trabajadores que devengan hasta 3 SMMLV (${money(3*c.smmlv)} al mes). Por los que ganan más, paga solo sobre lo que exceda los 3 SMMLV: salud 15 %, ICBF 5 % y SENA 3 %. Sí paga pensión, ARL y caja de compensación. La salud del trabajador sube a 4,5 % (más de 3 SMMLV), 5,5 % (más de 4), 6 % (más de 10) y 6,5 % (más de 20).`:`<b>Empresa exonerada de aportes (art. 114-1 E.T.):</b> no paga salud del empleador (8,5 %), SENA ni ICBF por los trabajadores que devengan menos de 10 SMMLV (${money(10*c.smmlv)} al mes). Sí paga pensión, ARL y caja de compensación.`}`:'<b>La empresa no está marcada como exonerada:</b> paga salud del empleador 8,5 %, SENA 2 % e ICBF 3 %.'} ${esAdmin()?'Esto se cambia en Parámetros y usuarios.':''}</div>`;
   if(!X.filas.length){$('#v-pila').innerHTML=h+`<div class="panel empty"><b>No hay nómina en este mes</b>Registre las novedades del mes y la planilla se calcula sola.</div>`;bindPila();return}
   const sinEnt=X.filas.filter(f=>!f.e.eps||!f.e.afp).map(f=>f.e.nombre);
   if(sinEnt.length)h+=`<div class="alert">Sin EPS o fondo de pensiones en la ficha: ${esc(sinEnt.join(', '))}. Complételo en Empleados.</div>`;
@@ -4862,7 +4870,7 @@ function renderParams(){setTimeout(()=>ojos(),0);
     <label class="chk"><input type="checkbox" id="pDFp" data-pc="pagarDF" ${c.pagarDF?'checked':''}> Pagar recargo dominical y festivo</label>
     <label class="chk"><input type="checkbox" id="pDFh" data-pc="dfHoraCompleta" ${c.dfHoraCompleta?'checked':''}> Pagar la hora dominical completa más el recargo (factor 1,9)</label>
     <label class="f">Redondeo de valores (nómina, salario del periodo, provisiones, prima, cesantías y vacaciones). Salud, pensión y aportes siempre se redondean a la centena<select id="pRed" aria-label="Redondeo de valores">${[[1,'Al peso (sin redondeo)'],[100,'A la centena ($100)'],[1000,'Al mil ($1.000)']].map(([v,t])=>`<option value="${v}"${redU()===v?' selected':''}>${t}</option>`).join('')}</select></label>
-    <label class="chk"><input type="checkbox" id="pEx" data-pc="exonerado" ${c.exonerado?'checked':''}> Exonerada de salud, SENA e ICBF (art. 114-1 E.T.)</label>
+    <label class="chk"><input type="checkbox" id="pEx" data-pc="exonerado" ${c.exonerado?'checked':''}> Exonerada de salud, SENA e ICBF (art. 114-1 E.T.; desde el 1-ene-2027, Ley 2646 de 2026: hasta 3 SMMLV por trabajador y tarifas marginales sobre el exceso. Aplica a sociedades declarantes de renta y a personas naturales con 2 a 5 trabajadores)</label>
     <label class="f">Centros de costo (separados por coma)<input id="pSe" value="${esc(c.sedes.join(', '))}"></label>
     ${Object.keys(c.arl).map(k=>`<label class="f">ARL riesgo ${k} %<input id="pArl${k}" type="number" step="0.001" data-arl="${k}" value="${c.arl[k]}"></label>`).join('')}
   </div>
@@ -5153,7 +5161,7 @@ function despDatos(r){
   add('Auxilio de transporte',r.auxT);add(`Recargo dominical/festivo${H.df?` (${h2(H.df)} h)`:''}`,r.recDF);add(`Recargo nocturno${H.noc?` (${h2(H.noc)} h)`:''}`,r.recNoc);
   if(r.extD!=null){add(`Horas extra diurnas${(H.hed||0)+(H.hedf||0)?` (${h2((H.hed||0)+(H.hedf||0))} h)`:''}`,r.extD);add(`Horas extra nocturnas${(H.hen||0)+(H.hendf||0)?` (${h2((H.hen||0)+(H.hendf||0))} h)`:''}`,r.extN)}else add('Horas extra',r.ext);
   add('Comisiones / bonificación salarial',r.com);add(`Vacaciones (${(r.d||{}).vac||0} días)`,r.vacP);add(`Incapacidades (${((r.d||{}).ig||0)+((r.d||{}).il||0)} días)`,r.incap);add(`Licencia remunerada (${(r.d||{}).lr||0} días)`,r.lrP);add('Pagos no salariales',r.nsal);
-  const dd=[[`Salud ${c.salud}%`,r.salud],[`Pensión ${c.pension}%`,r.pension]];const ad=(t,v)=>{if(v)dd.push([t,v])};
+  const dd=[[`Salud ${String(r.ibc?Math.round(r.salud/r.ibc*1000)/10:c.salud).replace('.',',')}%`,r.salud],[`Pensión ${c.pension}%`,r.pension]];const ad=(t,v)=>{if(v)dd.push([t,v])};
   ad('Fondo de solidaridad pensional',r.fsp);ad('Retención en la fuente',r.ret);ad('Préstamos',r.pre);ad('Embargos',r.emb);ad('Anticipos',r.ant);ad('Otros descuentos',r.otr);
   const pago=cu.cuenta?`${cu.banco||''} ${cu.tipoCuenta||''} ${cu.cuenta}`.replace(/\s+/g,' ').trim():(cu.banco||'');
   const dF=r.d||{},nh=r.hnlV?`Se descuentan ${hTxt}: ${money(r.hnlV)}.`:'',nf0=dF.fi?`No se pagan ${dF.fi} día(s) de falta injustificada${dF.fdom?` y ${dF.fdom} día(s) de descanso dominical (art. 173 CST)`:''}.`:'';
@@ -5361,7 +5369,7 @@ function calcLiq0(e,F){
     it('Indemnización por despido sin justa causa (art. 64 CST)',L.baseInd,30,Math.round(dd*100)/100,C100(vd*dd),n)}
   {const AJ=F.aj||{};L.items.forEach(i=>{const a=AJ[i.c];if(a!==undefined&&a!==null&&a!==''){i.vCalc=i.v;i.v=Math.round(+a||0);i.aj=true}});(F.otrosDev||[]).forEach(o=>{if(+o.v)L.items.push({c:o.c||'Otro pago',b:'',div:'',d:'',v:Math.round(+o.v),n:o.sal?'salarial: se descuenta salud y pensión':'',aj:true,extra:true})})}
   L.dev=L.items.reduce((a,i)=>a+i.v,0);
-  const bSS=salP+(L.incV||0)+rp+recH+(F.otrosDev||[]).filter(o=>o.sal).reduce((a,o)=>a+(Math.round(+o.v)||0),0);if(bSS){L.ded.push({c:'Descuento salud',b:bSS,p:'4 %',v:C100(bSS*c.salud/100)},{c:'Descuento pensión',b:bSS,p:'4 %',v:C100(bSS*c.pension/100)})}
+  const bSS=salP+(L.incV||0)+rp+recH+(F.otrosDev||[]).filter(o=>o.sal).reduce((a,o)=>a+(Math.round(+o.v)||0),0);if(bSS){const tS=tSaludTrab(sal,c);L.ded.push({c:'Descuento salud',b:bSS,p:String(tS).replace('.',',')+' %',v:C100(bSS*tS/100)},{c:'Descuento pensión',b:bSS,p:'4 %',v:C100(bSS*c.pension/100)})}
   if(L.primaAj<0)L.ded.push({c:`Ajuste prima de servicios pagada de más (pagada $${Math.round(+F.primaYa).toLocaleString('es-CO')}; corresponde $${(L.primaCorr||0).toLocaleString('es-CO')} por ${dP} días hasta el ${fCorta(F.retiro)})`,v:-L.primaAj});
   if(+F.desc)L.ded.push({c:'Otros descuentos al empleado'+(F.descC?': '+F.descC:''),v:+F.desc});
   (F.descs||[]).forEach(d=>{if(+d.v)L.ded.push({c:(DESC_TIPOS[d.t]||'Descuento')+(d.c?': '+d.c:''),v:+d.v})});
@@ -6009,12 +6017,12 @@ function diasPagoVac(r){if(r.nov&&r.nov.length){const t=r.nov.reduce((a,n)=>a+(+
   if(r.tipo!=='disfrute'||!r.reint)return Math.round((+r.dias||0)*30/24*100)/100;let f=r.desde,n=0;const ult=addDays(r.reint,-1);while(f<=ult){if(f.slice(8)!=='31')n++;f=addDays(f,1)}return n}
 function vacComprobante(e,r){const c=S.config,v=periodosVac(e),sal=salarioEn(e,{ini:r.desde})||+e.salario||0,vd=sal/30,dias=diasPagoVac(r),val=RDN(vd*dias);
   const ant=r.ant||(r.nov||[]).some(n=>n.dd),xs=sal/c.smmlv,tf=xs<4?0:xs<16?.01:xs<17?.012:xs<18?.014:xs<19?.016:xs<20?.018:.02;
-  const sa=C100(val*c.salud/100),pe=C100(val*c.pension/100),fs=tf?C100(val*tf):0,ded=sa+pe+fs,neto=val-ded;
+  const sa=C100(val*tSaludTrab(sal,c)/100),pe=C100(val*c.pension/100),fs=tf?C100(val*tf):0,ded=sa+pe+fs,neto=val-ded;
   const pers=(v.asign[r.id]||[]).map(n=>{const p=v.periodos.find(x=>x.n===n);return p?`${fCorta(p.desde)} a ${fCorta(p.hasta)}`:''}).filter(Boolean).join(' y ');
   const pago=ant&&r.nov&&r.nov[0]?r.nov[0].key:'';const pagoT=pago?(()=>{const [m,t]=pago.split('_');const [y,mm]=m.split('-');const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'][+mm-1];return `nómina ${t==='mensual'?'de '+MES:(t==='q1'?'1.ª quincena de ':'2.ª quincena de ')+MES} de ${y}`})():'';
   const K='#'+DC(),KS='#'+DS(),lg=logoDoc();
   const fila=(a,b,cc,d)=>`<tr><td>${a}</td><td class="n">${b}</td><td>${cc}</td><td class="n">${d}</td></tr>`;
-  const devs=[[`Vacaciones ${r.tipo==='compensa'?'compensadas en dinero':'disfrutadas'} (${dias} días × ${money(Math.round(vd))})`,money(val)]],deds=[[`Salud (${c.salud} %)`,money(sa)],[`Pensión (${c.pension} %)`,money(pe)]];if(fs)deds.push([`Fondo de solidaridad pensional (${(tf*100).toLocaleString('es-CO')} %)`,money(fs)]);
+  const devs=[[`Vacaciones ${r.tipo==='compensa'?'compensadas en dinero':'disfrutadas'} (${dias} días × ${money(Math.round(vd))})`,money(val)]],deds=[[`Salud (${String(tSaludTrab(sal,c)).replace('.',',')} %)`,money(sa)],[`Pensión (${c.pension} %)`,money(pe)]];if(fs)deds.push([`Fondo de solidaridad pensional (${(tf*100).toLocaleString('es-CO')} %)`,money(fs)]);
   let filas='';for(let i=0;i<Math.max(devs.length,deds.length);i++)filas+=fila((devs[i]||['',''])[0],(devs[i]||['',''])[1],(deds[i]||['',''])[0],(deds[i]||['',''])[1]);
   const slip=`<section class="slip"><div class="hd" style="border-bottom:1.5pt solid ${K}">${lg?`<img src="${lg}" alt="">`:'<span></span>'}<div><b>${esc((c.empresa||'').toUpperCase())}</b><span>NIT ${esc(c.nit||'')}</span><em style="color:${K}">COMPROBANTE DE PAGO DE VACACIONES</em></div></div>
   <p class="per">${r.tipo==='compensa'?'Vacaciones compensadas en dinero':ant?'Vacaciones pagadas por anticipado':'Vacaciones disfrutadas'}${pagoT?' · pagadas en la '+pagoT:''}</p>

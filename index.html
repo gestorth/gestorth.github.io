@@ -1521,7 +1521,7 @@ function renderHor(){
   hTurnos();UI.hw=lunesDe(UI.hw||todayCO());UI.hv=UI.hv||'fac';
   const L=UI.hw,dias=[0,1,2,3,4,5,6].map(i=>addDays(L,i));
   let h=`<div class="bar"><h2 class="grow">Horarios</h2>
-    <div class="seg" role="tablist" style="display:flex;gap:4px"><button class="free ${UI.hv==='fac'?'primary':'ghost'}" id="hvF">Registro fácil</button><button class="free ${UI.hv==='sem'?'primary':'ghost'}" id="hvS">Semana por turnos</button><button class="free ${UI.hv==='mes'?'primary':'ghost'}" id="hvM">Mes completo</button><button class="free ${UI.hv==='res'?'primary':'ghost'}" id="hvR">Resumen para la nómina</button><button class="free ${UI.hv==='tur'?'primary':'ghost'}" id="hvT">Turnos</button></div></div>`;
+    <div class="seg" role="tablist" style="display:flex;gap:4px"><button class="free ${UI.hv==='fac'?'primary':'ghost'}" id="hvF">Registro fácil</button><button class="free ${UI.hv==='sem'?'primary':'ghost'}" id="hvS">Semana por turnos</button><button class="free ${UI.hv==='mes'?'primary':'ghost'}" id="hvM">Mes completo</button><button class="free ${UI.hv==='res'?'primary':'ghost'}" id="hvR">Resumen para la nómina</button><button class="free ${UI.hv==='tur'?'primary':'ghost'}" id="hvT">Turnos</button></div>${(typeof HOR_IMP!=='undefined'&&HOR_IMP.length)?`<button class="free" id="hImpAll" title="Pone en la app todos los horarios que se enviaron para cargar (fotos y Excel); reemplaza lo que haya en esos días">Cargar los horarios enviados (${fCorta(HOR_IMP.flatMap(B=>B.rows).map(r=>r[0]).sort()[0])} a ${fCorta(addDays(HOR_IMP.flatMap(B=>B.rows).map(r=>r[0]).sort().slice(-1)[0],6))})</button>`:''}</div>`;
   if(UI.hv==='fac'){$('#v-hor').innerHTML=h+horFacil();bindHor();lockUI();return}
   if(UI.hv==='res'){$('#v-hor').innerHTML=h+resumenHor();bindHor();lockUI();return}
   if(UI.hv==='mes'){$('#v-hor').innerHTML=h+horMes();bindHor();bindHorMes();lockUI();return}
@@ -1905,6 +1905,7 @@ function bindHorFacil(re){const L=UI.hw;
       R.no=R.no.filter(x=>!/^(sede|cargo|total)/i.test(x));if(!$('#hfOrd')||$('#hfOrd').checked){let o=null;for(const n of wb.SheetNames){o=ordenDesdeTabla(XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''}));if(o)break}if(o){R.orden=o;saveLocal()}}fin(R)}catch(er){console.error(er);toast('No se pudo leer el archivo: '+(er.message||er))}};
   const xs=$('#hXlsS');if(xs)xs.onclick=excelSemana}
 function bindHor(){
+  {const ba=$('#hImpAll');if(ba)ba.onclick=()=>{const n=horImpAplicar(HOR_IMP.flatMap(B=>B.rows).filter(r=>r[1]!=='EMPLEADO'));renderHor();toast(`Listo: se cargaron ${n.n} días en ${n.sem} semanas${n.sin.length?'. No reconocí: '+n.sin.join(', '):''}`)}}
   const re=()=>conservarVista('v-hor',renderHor);
   const hSetSem=(ini,ocul)=>{if(ini!==semIniD())hMigrarSemana(S,ini);if(ocul)S.config.hOcultos=ocul;UI.hw=lunesDe(UI.hw||todayCO());saveLocal();bitacora('Organizó la semana de horarios: empieza el '+['domingo','lunes','martes','miércoles','jueves','viernes','sábado'][semIniD()]+(hOcultos().length?' · oculta '+hOcultos().map(n=>['dom','lun','mar','mié','jue','vie','sáb'][n]).join(', '):''));render()};
   const hsD=$('#hSemD');if(hsD)hsD.ontoggle=()=>{UI.hSemAb=hsD.open};

@@ -1126,6 +1126,10 @@ c.migNomImpL=[...hechas,...pend.map(b=>b.id)];
 /* carga única de horarios enviados (los datos solo van en la copia privada de la app de la empresa) */
 const HOR_IMP=[]; // [{id,rows}] — cada carga se aplica una sola vez por empresa
 const horImpHechas=()=>{const c=S.config;return c.migHorImpL||(c.migHorImp?[c.migHorImp]:[])};
+function horImpAplicar(rows){const toc=new Set(),sin=new Set();let n=0;
+  rows.forEach(([L,nom,tt,al,ddT,...D])=>{const id=hx_empDeNombre(nom);if(!id){sin.add(nom);return}const t=hx_turnoDeTexto(tt),alm=hx_parseRango(al)||'',dd=DIASLL.findIndex(y=>nrm(ddT).startsWith(y)),fila=hSet(L,id);
+    D.forEach((v,i)=>{const f=addDays(L,i),code=hx_codCelda(v,t,f);if(code){fila.c[i]=code;n++}});if(t)fila.t=t;if(alm)fila.alm=alm;if(dd>=0||ddT)fila.dd=dd;toc.add(L)});
+  toc.forEach(hGuardar);try{bitacora(`Horarios enviados cargados de nuevo: ${n} días en ${toc.size} semana(s)${sin.size?' · sin reconocer: '+[...sin].join(', '):''}`)}catch(x){}return {n,sin:[...sin],sem:toc.size}}
 function migHorImp(){try{const c=S.config;if(!esEscalautos())return false;const hechas=horImpHechas(),pend=HOR_IMP.filter(b=>!hechas.includes(b.id));if(!pend.length)return false;c.migHorImpL=[...hechas,...pend.map(b=>b.id)];
   const toc=new Set(),sin=new Set();let n=0;
   pend.forEach(B=>B.rows.forEach(([L,nom,tt,al,ddT,...D])=>{const id=hx_empDeNombre(nom);if(!id){sin.add(nom);return}const t=hx_turnoDeTexto(tt),alm=hx_parseRango(al)||'',dd=DIASLL.findIndex(y=>nrm(ddT).startsWith(y)),fila=hSet(L,id);
@@ -1527,7 +1531,7 @@ function renderHor(){
     <span class="grow"></span><label class="free ghost" style="cursor:pointer;border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:.86rem">Importar horario (Excel o Google Sheets)<input class="free" type="file" id="hImp" accept=".xlsx,.xls,.ods,.csv" hidden></label><button class="free" id="hXlsS">Descargar Excel de la semana</button><button class="free ghost" id="hXls">Excel del mes</button></div>
   <div class="bar"><button id="hCopy">Copiar semana anterior</button><button id="hRot">Rotar desde semana anterior</button><button id="hFill">Rellenar las semanas vacías del mes</button>
     <label class="chk"><input type="checkbox" id="hoSwap" checked> Intercambiar ${esc((S.config.hrot||['AP','CI'])[0])} ⇄ ${esc((S.config.hrot||['AP','CI'])[1])}</label><label class="chk"><input type="checkbox" id="hoMove" checked> Correr el descanso un día</label>
-    <span class="grow"></span>${NHOK()?'<button class="ghost free" id="hTur">Editar turnos</button>':''}<button class="ghost danger" id="hClear">Limpiar semana</button></div>`;
+    <span class="grow"></span>${NHOK()?'<button class="ghost free" id="hTur">Editar turnos</button>':''}${(typeof HOR_IMP!=='undefined'&&HOR_IMP.some(B=>B.rows.some(r=>r[0]===L)))?'<button class="ghost free" id="hReImp" title="Vuelve a poner en esta semana los horarios que se enviaron para cargar (las fotos o el Excel)">Volver a cargar los horarios enviados</button>':''}<button class="ghost danger" id="hClear">Limpiar semana</button></div>`;
   if(UI.hImp)h+=previewImp();
   if(!emps.length){$('#v-hor').innerHTML=h+`<div class="panel empty"><b>No hay empleados${UI.sede?' en este centro de costo':''}</b>Agréguelos en la pestaña Empleados.</div>`;bindHor();lockUI();return}
   const tOpts=sel=>`<option value=""${!sel?' selected':''}>—</option>${hOptsTurno(sel,'')}`;
@@ -1947,6 +1951,7 @@ function bindHor(){
       hEmps(ws).forEach(e=>{const p=src&&src.asig&&src.asig[e.id],cur=hFila(e.id,ws);if(p&&p.c&&p.c.some(x=>x)&&!(cur&&cur.c&&cur.c.some(x=>x))){hSet(ws,e.id);S.hor[ws].asig[e.id]=rot(p,swap,move);t=true}});
       if(t){hGuardar(ws);cnt++}base=ws}
     re();toast(cnt?`Se llenaron ${cnt} semanas siguientes`:'No había semanas vacías por llenar este mes')};
+  {const rb=$('#hReImp');if(rb)rb.onclick=()=>{const n=horImpAplicar(HOR_IMP.flatMap(B=>B.rows).filter(r=>r[0]===L));re();toast(n.n?`Listo: ${n.n} días cargados en esta semana${n.sin.length?'. No reconocí: '+n.sin.join(', '):''}`:'No hay horarios enviados para esta semana')}}
   $('#hClear').onclick=()=>{const w=S.hor[L];if(!w)return;const b=$('#hClear');
     if(UI.delAsk!=='hweek'){UI.delAsk='hweek';b.textContent='¿Seguro? Toque otra vez';setTimeout(()=>{UI.delAsk=null;const x=$('#hClear');if(x)x.textContent='Limpiar semana'},3000);return}
     UI.delAsk=null;hEmps(L).forEach(e=>{if(w.asig)delete w.asig[e.id]});hGuardar(L);re();toast('Semana limpiada')};

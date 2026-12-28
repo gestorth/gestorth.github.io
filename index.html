@@ -675,7 +675,7 @@ function totFila(R,N,c,P,e,sal,diasBase){ // totales, aportes y provisiones de u
   R.salud=C100(R.ibc*tSaludTrab(ibcMes,c)/100);R.pension=C100(R.ibc*c.pension/100);
   const tf=xs<4?0:xs<16?.01:xs<17?.012:xs<18?.014:xs<19?.016:xs<20?.018:.02;R.fsp=tf?C100(R.ibc*tf):0;
   R.dedAuto={salud:R.salud,pension:R.pension,fsp:R.fsp};R.dedManual=[];[['salM','salud'],['penM','pension'],['fspM','fsp']].forEach(([k,d])=>{if(N[k]!==undefined&&N[k]!==''&&!isNaN(+N[k])){R[d]=Math.max(0,Math.round(+N[k]));R.dedManual.push(d)}});
-  R.ret=nv(N.ret);R.pre=nv(N.pre);R.emb=nv(N.emb);R.ant=nv(N.ant);R.otr=nv(N.otr);
+  if(N.ret!==undefined&&N.ret!==''&&N.ret!==null)R.ret=nv(N.ret);else{const RT=retSalario(e,R,P);R.ret=RT?RT.periodo:0;if(RT&&RT.ret)R.retDet=RT}R.pre=nv(N.pre);R.emb=nv(N.emb);R.ant=nv(N.ant);R.otr=nv(N.otr);
   R.ded=R.salud+R.pension+R.fsp+R.ret+R.pre+R.emb+R.ant+R.otr;R.netoExacto=R.dev-R.ded;R.neto=N.netoEx?R0(R.netoExacto):RDN(R.netoExacto);R.ajNeto=R.neto-R.netoExacto;
   const AX=apExo(R.ibc,ibcMes,c),cl=e.arl||c.arlDef||'II';
   R.ap={salud:AX.salud,pension:C100(R.ibc*.12),arl:C100(R.ibc*(c.arl[cl]??1.044)/100),caja:C100(R.ibc*c.caja/100),sena:AX.sena,icbf:AX.icbf};
@@ -3754,6 +3754,12 @@ function renderEmps(){
     <label class="f">EPS<input id="eEps" list="lEps" value="${esc(e.eps||'')}"><datalist id="lEps">${c.listas.eps.map(x=>`<option>${esc(x)}</option>`).join('')}</datalist></label>
     <label class="f">Fondo de pensiones<input id="eAfp" list="lAfp" value="${esc(e.afp||'')}"><datalist id="lAfp">${c.listas.afp.map(x=>`<option>${esc(x)}</option>`).join('')}</datalist></label>
     <label class="f">Fondo de cesantías<select id="eFc">${fcesOpts(e.fces)}</select></label>
+    <details class="f" style="grid-column:1/-1"><summary><b>Retención en la fuente</b> <span class="status">(se calcula sola desde enero de 2027 · art. 383 E.T., Ley 2646 de 2026)</span></summary><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:6px">
+     <label class="chk"><input type="checkbox" id="eRtDep" ${e.retDep?'checked':''}> Tiene dependientes (deduce 10 %, máx. 32 UVT)</label>
+     <label class="f">Medicina prepagada al mes<input id="eRtPre" type="number" min="0" value="${esc(e.retPre||'')}"></label>
+     <label class="f">Intereses de vivienda al mes<input id="eRtViv" type="number" min="0" value="${esc(e.retViv||'')}"></label>
+     <label class="f">Aportes voluntarios o AFC al mes<input id="eRtVol" type="number" min="0" value="${esc(e.retVol||'')}"></label>
+     <label class="chk"><input type="checkbox" id="eRtNo" ${e.retNo?'checked':''}> No calcular retención automática</label></div></details>
     <label class="f">Clase de riesgo ARL<select id="eArl">${Object.keys(c.arl).map(k=>`<option${(e.arl||c.arlDef||'II')===k?' selected':''}>${k}</option>`).join('')}</select></label>
     <label class="f">Tipo de contrato<input id="eCon" list="contratos" value="${esc(e.contrato||'')}"><datalist id="contratos"><option>INDEFINIDO</option><option>FIJO</option><option>DIRECCION CONFIANZA Y MANEJO</option><option>PRESTACIÓN DE SERVICIOS</option><option>APRENDIZ SENA</option></datalist></label>
     <label class="f">Fecha de ingreso<input id="eIng" type="date" value="${esc(e.ingreso||'')}"></label>
@@ -3814,7 +3820,7 @@ function renderEmps(){
        const no=$('#eReiNo');if(no)no.onclick=()=>box.remove();const ed=$('#eDupEd');if(ed)ed.onclick=()=>{UI.editEmp=otro.id;renderEmps();$('#eForm').scrollIntoView({block:'start'})};return}}
     const reintDe=(!UI.editEmp&&UI.reint)?UI.reint:null;UI.reint=null;
     const prev=S.emps[id],salN=+$('#eSal').value||0,salAnt=prev?salActual(prev):0,conHist=!!(prev&&((prev.salarios||[]).some(x=>x.desde<=todayCO())||(+prev.salario>0&&salN&&Math.round(+prev.salario)!==Math.round(salN)&&(prev.ingreso||'')<todayCO().slice(0,8)+'01')));let salMsg='';
-    S.emps[id]={...(S.emps[id]||{}),id,nombre:nom,tipoDoc:($('#eTd')||{}).value||'CC',sexo:$('#eSx')?$('#eSx').value:((S.emps[id]||{}).sexo||''),doc:$('#eDoc').value.trim(),cargo:$('#eCar').value.trim(),sede:$('#eSede').value,salario:conHist?(+prev.salario||salN):salN,eps:$('#eEps').value.trim(),afp:$('#eAfp').value.trim(),fces:$('#eFc').value.trim(),nacimiento:$('#eNac').value,tel:$('#eTel').value.trim(),correo:$('#eMail').value.trim(),dir:$('#eDir').value.trim(),emerNombre:$('#eEmN').value.trim(),emerPar:$('#eEmP').value.trim(),emerTel:$('#eEmT').value.trim(),arl:$('#eArl').value,contrato:$('#eCon').value.trim(),ingreso:$('#eIng').value,retiro:$('#eRet').value,cumple:$('#eCum').value.trim(),obs:$('#eObs').value.trim(),excluido:$('#eExc').checked,sinRecDF:$('#eSrd').checked,aux:$('#eAux').checked,activo:true};
+    S.emps[id]={...(S.emps[id]||{}),id,nombre:nom,tipoDoc:($('#eTd')||{}).value||'CC',sexo:$('#eSx')?$('#eSx').value:((S.emps[id]||{}).sexo||''),doc:$('#eDoc').value.trim(),cargo:$('#eCar').value.trim(),sede:$('#eSede').value,salario:conHist?(+prev.salario||salN):salN,eps:$('#eEps').value.trim(),afp:$('#eAfp').value.trim(),fces:$('#eFc').value.trim(),retDep:!!($('#eRtDep')||{}).checked,retPre:+(($('#eRtPre')||{}).value||0)||0,retViv:+(($('#eRtViv')||{}).value||0)||0,retVol:+(($('#eRtVol')||{}).value||0)||0,retNo:!!($('#eRtNo')||{}).checked,nacimiento:$('#eNac').value,tel:$('#eTel').value.trim(),correo:$('#eMail').value.trim(),dir:$('#eDir').value.trim(),emerNombre:$('#eEmN').value.trim(),emerPar:$('#eEmP').value.trim(),emerTel:$('#eEmT').value.trim(),arl:$('#eArl').value,contrato:$('#eCon').value.trim(),ingreso:$('#eIng').value,retiro:$('#eRet').value,cumple:$('#eCum').value.trim(),obs:$('#eObs').value.trim(),excluido:$('#eExc').checked,sinRecDF:$('#eSrd').checked,aux:$('#eAux').checked,activo:true};
     {const ne=S.emps[id];if(prev&&/fijo|obra|labor|aprend/i.test(prev.contrato||'')&&/indefin/i.test(ne.contrato||'')&&!(ne.docsCtr||[]).some(d=>d.tipo==='otrosi'&&d.F&&d.F.cIndef)&&typeof abrirCtrEmp==='function')setTimeout(()=>{abrirCtrEmp(id,'otrosi',{cIndef:true});toast(`${ne.nombre} pasó a término indefinido: revise y descargue el otrosí`)},700)}
     if(conHist&&salN&&Math.round(salN)!==Math.round(salAnt)){const ini=todayCO().slice(0,8)+'01',L=(S.emps[id].salarios||[]).filter(x=>x.desde!==ini);L.push({desde:ini,valor:salN});S.emps[id].salarios=L.sort((a,b)=>a.desde<b.desde?-1:1);salMsg=`Salario de ${money(salN)} desde el ${fCorta(ini)}. Si el cambio es desde otra fecha, use «Nuevo salario» y «Aumento desde».`}
     const ns=+$('#eNs').value,nd=$('#eNsD').value;if(ns&&nd){const L=(S.emps[id].salarios||[]).filter(x=>x.desde!==nd);L.push({desde:nd,valor:ns});S.emps[id].salarios=L.sort((a,b)=>a.desde<b.desde?-1:1)}else if(ns||nd){toast('Para programar un aumento escriba el valor y la fecha');}
@@ -6675,6 +6681,67 @@ function bindContratos(){
 /* ===================== talento humano: disciplinario, permisos, dotación y expediente ===================== */
 const TH={sub:'disc',eid:'',f:null,ask:null,dotAnio:null,dotN:null,expE:''};
 const thD=()=>(S.th=S.th||{disc:[],perm:[],dot:[]});
+/* ===== Retención en la fuente (art. 383 E.T.) y contratistas · Ley 2646 de 2026 ===== */
+const UVT_ANIO={2025:49799,2026:52374,2027:55673};
+const uvtDe=y=>+((S.config||{}).uvtAnio||{})[y]||UVT_ANIO[y]||UVT_ANIO[2027];
+/* tabla del art. 383: 2026 (Ley 2277 de 2022) y desde 2027 (art. 53 Ley 2646 de 2026) */
+function tabla383(u,y){if(+y>=2027)return u<=65?0:u<=95?(u-65)*.09:u<=150?(u-95)*.19+3:u<=360?(u-150)*.28+13:u<=640?(u-360)*.33+72:u<=945?(u-640)*.35+164:u<=2300?(u-945)*.37+271:(u-2300)*.39+772;
+  return u<=95?0:u<=150?(u-95)*.19:u<=360?(u-150)*.28+10:u<=640?(u-360)*.33+69:u<=945?(u-640)*.35+162:u<=2300?(u-945)*.37+268:(u-2300)*.39+770}
+const lim383=y=>+y>=2027?{ex25:630,glob:1180}:{ex25:790,glob:1340}; // renta exenta 25 % (art. 206-10) y límite global 40 % (art. 336) en UVT al año
+/* depuración mensual, procedimiento 1. ing = pagos laborales del mes; inc = aportes obligatorios del trabajador (salud, pensión, FSP) */
+function retDepura(ing,inc,y,o){o=o||{};const U=uvtDe(y),L=lim383(y),n1=Math.max(0,ing-inc);
+  const dep=o.dep?Math.min(ing*.10,32*U):0,pre=Math.min(+o.pre||0,16*U),viv=Math.min(+o.viv||0,100*U),vol=Math.min(+o.vol||0,ing*.30);
+  const sub=Math.max(0,n1-dep-pre-viv-vol),r25=Math.min(sub*.25,L.ex25/12*U);
+  const tot=Math.min(dep+pre+viv+vol+r25,n1*.40,L.glob/12*U),base=Math.max(0,n1-tot),u=base/U,ret=Math.round(tabla383(u,y)*U/1000)*1000;
+  return {ing,inc,n1,dep,pre,viv,vol,r25,tot,base,uvt:Math.round(u*100)/100,U,ret}}
+/* retención de un trabajador en un periodo de nómina (automática desde 2027) */
+function retSalario(e,R,P){const y=+String(P.ini||'').slice(0,4);if(!(y>=2027)||e.retNo)return null;const f=P.tipo==='mensual'?1:2;
+  const d=retDepura(R.dev*f,(R.salud+R.pension+R.fsp)*f,y,{dep:e.retDep,pre:e.retPre,viv:e.retViv,vol:e.retVol});
+  d.periodo=Math.round(d.ret/f/1000)*1000;return d}
+
+/* ----- contratistas de prestación de servicios ----- */
+function tSaludInd(ibc,c,mes,sm){if(String(mes)<'2027-01')return 12.5;const x=ibc/(sm||c.smmlv);return x<=3?12.5:x<=4?13:x<=10?13.5:14} // art. 204 Ley 100 (art. 25 Ley 2646)
+const retObligAportes=mes=>String(mes)>='2027-04'; // art. Ley 2646: retención y giro obligatorios desde el 1-abr-2027
+function contrCalc(e,mes,o){const c=S.config,y=+mes.slice(0,4),sm=+((PAR_ANIO[y]||{}).smmlv||c.smmlv)||1927746;o=o||{};const hon=+(o.hon!=null&&o.hon!==''?o.hon:e.salario)||0;
+  const r={hon,ibc:0,sal:0,pen:0,fsp:0,arl:0,arlEmp:0,tot:0,ret:0,neto:hon,nota:''};if(!(hon>0))return r;
+  let ibc=Math.ceil(hon*.4);if(hon>=sm&&ibc<sm)ibc=sm;ibc=Math.min(ibc,25*sm);r.ibc=hon<sm?0:ibc;
+  const C=v=>Math.ceil(v/100)*100;
+  if(r.ibc){const x=ibc/sm,tS=tSaludInd(ibc,c,mes,sm),cl=e.arl||'I',tA=((c.arl||{})[cl]??0.522)/100,emp=cl==='IV'||cl==='V';
+    r.tS=tS;r.sal=C(ibc*tS/100);r.pen=C(ibc*.16);r.fsp=x>=4?C(ibc*(x<16?.01:x<17?.012:x<18?.014:x<19?.016:x<20?.018:.02)):0;
+    const a=C(ibc*tA);if(emp)r.arlEmp=a;else r.arl=a;r.tot=r.sal+r.pen+r.fsp+r.arl}
+  else r.nota='Honorarios menores a 1 SMMLV: no está obligado a cotizar como independiente';
+  const md=o.retModo||e.retModo||'383';
+  if(md==='no')r.ret=0;else if(md==='383'){const d=retDepura(hon,r.sal+r.pen+r.fsp,y);r.ret=d.ret;r.retDet=d}else r.ret=Math.round(hon*(+md)/100/1000)*1000;
+  r.retModo=md;r.retiene=retObligAportes(mes)||!!(o.retAp??e.retAp);r.neto=hon-r.ret-(r.retiene?r.tot:0);return r}
+const thCM=()=>{const t=thD();return t.contrMes=t.contrMes||{}};
+function renderContr(){const c=S.config,mes=TH.cmes||todayCO().slice(0,7),D=thCM()[mes]||{},L=empAll().filter(e=>esContratista(e)&&(e.activo!==false||(e.retiro&&e.retiro.slice(0,7)>=mes))&&(!e.ingreso||e.ingreso.slice(0,7)<=mes));
+  const rows=L.map(e=>[e,contrCalc(e,mes,D[e.id])]),M=money,sum=k=>rows.reduce((a,[,r])=>a+(r[k]||0),0),ob=retObligAportes(mes);
+  let h=`<div class="bar"><h3 class="grow" style="margin:0">Contratistas de prestación de servicios</h3><label class="f" style="margin:0">Mes<input type="month" id="cmMes" value="${mes}"></label>${rows.length?'<button class="free" id="cmXls">Descargar (Excel)</button>':''}</div>
+  <div class="alert info" style="margin:8px 0">Seguridad social sobre el 40 % de los honorarios (mínimo 1 SMMLV): salud ${String(mes)>='2027-01'?'12,5 % hasta 3 SMMLV, 13 % hasta 4, 13,5 % hasta 10 y 14 % más (Ley 2646 de 2026)':'12,5 %'}, pensión 16 % y fondo de solidaridad desde 4 SMMLV. ARL riesgo I a III la paga el contratista; IV y V, el contratante.
+   ${ob?'<b>Desde el 1 de abril de 2027 la empresa debe descontar los aportes del pago y girarlos a nombre del contratista</b> (Ley 2646 de 2026); no puede exigirle la planilla pagada como condición para pagarle.':'Hasta el 31 de marzo de 2027 descontar los aportes es voluntario; desde el 1 de abril de 2027 será obligatorio para personas jurídicas y personas naturales obligadas a llevar contabilidad.'}
+   Retención en la fuente: si el contratista no toma costos y gastos, tabla del art. 383 sobre los honorarios menos sus aportes (pagos mensualizados); si los toma, la tarifa de honorarios o servicios (art. 392).</div>`;
+  if(!rows.length)return h+`<div class="panel empty"><b>No hay contratistas en ${esc(mes)}</b>Regístrelos en Empleados con tipo de contrato «Prestación de servicios».</div>`;
+  h+=`<div class="panel scroll"><table><thead><tr><th>Contratista</th><th class="n">Honorarios del mes</th><th class="n">IBC (40 %)</th><th class="n">Salud</th><th class="n">Pensión</th><th class="n">FSP</th><th class="n">ARL</th><th class="n">Total aportes</th><th>Retención</th><th class="n">Retención $</th><th>¿Descuenta aportes?</th><th class="n">Neto a pagar</th></tr></thead><tbody>
+  ${rows.map(([e,r])=>`<tr><td>${esc(e.nombre)}<div class="status">${esc(e.doc||'')} · ARL ${esc(e.arl||'I')}${r.nota?' · '+esc(r.nota):''}</div></td>
+   <td class="n"><input class="cmHon" data-id="${e.id}" type="number" min="0" step="1000" value="${r.hon||''}" style="width:120px"></td><td class="n">${r.ibc?M(r.ibc):'—'}</td><td class="n">${M(r.sal)}${r.tS?`<div class="status">${String(r.tS).replace('.',',')} %</div>`:''}</td><td class="n">${M(r.pen)}</td><td class="n">${r.fsp?M(r.fsp):'—'}</td><td class="n">${r.arl?M(r.arl):r.arlEmp?`<span title="Riesgo IV o V: la paga la empresa">${M(r.arlEmp)} (empresa)</span>`:'—'}</td><td class="n"><b>${M(r.tot)}</b></td>
+   <td><select class="cmRm" data-id="${e.id}">${[['383','Tabla art. 383 (sin costos y gastos)'],['10','Honorarios 10 %'],['11','Honorarios 11 %'],['6','Servicios 6 %'],['4','Servicios 4 %'],['no','No retener']].map(([v,t])=>`<option value="${v}"${r.retModo===v?' selected':''}>${t}</option>`).join('')}</select></td>
+   <td class="n">${M(r.ret)}${r.retDet?`<div class="status">base ${String(r.retDet.uvt).replace('.',',')} UVT</div>`:''}</td>
+   <td>${ob?'Sí (obligatorio)':`<label class="chk"><input type="checkbox" class="cmAp" data-id="${e.id}"${r.retiene?' checked':''}> Sí</label>`}</td><td class="n"><b>${M(r.neto)}</b></td></tr>`).join('')}
+  <tr><td><b>Total</b></td><td class="n"><b>${M(sum('hon'))}</b></td><td></td><td class="n">${M(sum('sal'))}</td><td class="n">${M(sum('pen'))}</td><td class="n">${M(sum('fsp'))}</td><td class="n">${M(sum('arl'))}</td><td class="n"><b>${M(sum('tot'))}</b></td><td></td><td class="n"><b>${M(sum('ret'))}</b></td><td></td><td class="n"><b>${M(sum('neto'))}</b></td></tr></tbody></table></div>
+  <p class="note">UVT ${String(mes).slice(0,4)}: ${M(uvtDe(+mes.slice(0,4)))}${+mes.slice(0,4)>=2027?' (proyecto de resolución de la DIAN; se cambia en Parámetros si la resolución definitiva fija otro valor)':''}. Los honorarios que escriba aquí quedan guardados para ese mes.</p>`;
+  return h}
+function bindContr(){const mes=TH.cmes||todayCO().slice(0,7),D=()=>{const m=thCM();return m[mes]=m[mes]||{}};
+  const mm=$('#cmMes');if(mm)mm.onchange=()=>{TH.cmes=mm.value;renderTH()};
+  const up=(id,k,v)=>{if(!PERM.write)return toast('Solo consulta');const d=D();d[id]={...(d[id]||{}),[k]:v};persist('th');renderTH()};
+  document.querySelectorAll('.cmHon').forEach(i=>i.onchange=()=>up(i.dataset.id,'hon',i.value===''?'':+i.value));
+  document.querySelectorAll('.cmRm').forEach(i=>i.onchange=()=>up(i.dataset.id,'retModo',i.value));
+  document.querySelectorAll('.cmAp').forEach(i=>i.onchange=()=>up(i.dataset.id,'retAp',i.checked));
+  const x=$('#cmXls');if(x)x.onclick=async()=>{if(typeof XLSX==='undefined')return toast('No se pudo cargar el generador de Excel. Revise la conexión.');const Dm=thCM()[mes]||{};
+    const rows=[['Documento','Contratista','Honorarios','IBC','Salud','Pensión','FSP','ARL (contratista)','ARL (empresa)','Total aportes','Retención','Descuenta aportes','Neto a pagar']];
+    empAll().filter(e=>esContratista(e)&&e.activo!==false).forEach(e=>{const r=contrCalc(e,mes,Dm[e.id]);if(r.hon>0)rows.push([e.doc||'',e.nombre,r.hon,r.ibc,r.sal,r.pen,r.fsp,r.arl,r.arlEmp,r.tot,r.ret,r.retiene?'Sí':'No',r.neto])});
+    const ws=XLSX.utils.aoa_to_sheet(rows),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Contratistas');
+    await guardarArchivo(`Contratistas_${mes}.xlsx`,new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))}}
+
 function sumHabiles(f,n){let d=f,c=0;while(c<n){d=addDays(d,1);if(esHabil(d))c++}return d}
 function habilesEntre(a,b){let c=0,d=a;while(d<b){d=addDays(d,1);if(esHabil(d))c++}return c}
 const eNom=id=>(S.emps[id]||{}).nombre||'(empleado eliminado)';
@@ -7564,14 +7631,14 @@ const psCfg=()=>{const c=psD().cfg;return {...structuredClone(PS_CFG_DEF),...c,l
 const psSeg=p=>!!p&&p.tipoCtr==='seguros';
 const psFijoDef=p=>psSeg(p)?+psCfg().segFijo:+psCfg().fijo;
 function psFijoSeg(p,mes,base){const ini=p.inicio&&p.inicio.slice(0,7)===mes?+p.inicio.slice(8):1,fin=p.retiro&&p.retiro.slice(0,7)===mes?Math.min(30,+p.retiro.slice(8)):30,d=Math.max(0,fin-ini+1);return d>=30?base:Math.round(base*d/30)}
-function psCalcSeg(p,mes){const cf=psCfg(),L=psL(mes,p.id,false)||{ventas:[]},pol=L.pol||[],V=pol.filter(x=>!x.rev),pct=+cf.segPct||0;
+function psCalcSeg(p,mes){PS_MES=mes;const cf=psCfg(),L=psL(mes,p.id,false)||{ventas:[]},pol=L.pol||[],V=pol.filter(x=>!x.rev),pct=+cf.segPct||0;
   const det=V.map(x=>({x,val:Math.round((+x.prima||0)*pct/100)})),segV=det.reduce((a,d)=>a+d.val,0);
   const otros=(L.otros||[]).reduce((a,x)=>a+(+x.v||0),0),desc=(L.desc||[]).reduce((a,x)=>a+(+x.v||0),0);
   const base=p.fijo!=null&&p.fijo!==''?+p.fijo:+cf.segFijo,fijo=L.sinFijo?0:psFijoSeg(p,mes,base);
   const manual=L.ingresoManual!=null&&L.ingresoManual!==''&&!pol.length;
   const ingreso=manual?+L.ingresoManual:fijo+segV+otros;
   const ss=psSS(p,ingreso,L),ret=L.retMan!=null&&L.retMan!==''?+L.retMan:psRet(p,ingreso,ss);
-  const descSS=ss.aplica&&(L.ssQuien||p.ssModo||'desc')==='desc'?ss.total:0,neto=ingreso-descSS-ret-desc;
+  const descSS=ss.aplica&&(retObligAportes(mes)||(L.ssQuien||p.ssModo||'desc')==='desc')?ss.total:0,neto=ingreso-descSS-ret-desc;
   return {L,det:[],nVeh:0,nRev:pol.length-V.length,nCred:0,rCred:0,bv:0,bc:0,bd:0,ll:0,aj:0,pSat:0,cSat:0,res:0,queja:false,otros,desc,fijo:manual?0:fijo,variable:manual?0:segV,manual,ingreso,ss,ret,descSS,neto,hay:!!(pol.length||manual||L.otros&&L.otros.length),seg:{n:V.length,prima:V.reduce((a,x)=>a+(+x.prima||0),0),val:segV,pct,det}}}
 function psPolHTML(p,r,w){const P=r.L.pol||[],cf=psCfg(),pc=String(+cf.segPct).replace('.',','),inp=(k,i,v,t='number',st='width:130px')=>`<input data-psp="${k}" data-i="${i}" type="${t}" value="${esc(v??'')}" style="${st}"${w}>`;
   return `<p class="note" style="margin-top:0">Registre las pólizas cuya prima recaudó la aseguradora en este mes. El honorario variable es el ${pc} % de la prima antes de IVA y se paga el día ${cf.segDiaVar} del mes siguiente; el honorario fijo se paga el día ${cf.segDiaFijo} de cada mes.</p>
@@ -7633,14 +7700,15 @@ function psSS(p,ing,L){const c=S.config,sm=+c.smmlv||1750905,cf=psCfg();L=L||{};
   let ibc=Math.ceil(ing*0.4),piso=false;
   if(ibc<sm){if(cf.piso==='no')return no('El 40 % no llega a 1 SMMLV y, según la configuración, no se cotiza');ibc=sm;piso=true}
   ibc=Math.min(ibc,25*sm);const x=ibc/sm,cl=p.arlClase||'I',arlP=(c.arl||{})[cl]||0.522,emp=cl==='IV'||cl==='V';
-  const sal=psUp(ibc*0.125),pen=psUp(ibc*0.16),fsp=x>=4?psUp(ibc*(x<16?1:x<17?1.2:x<18?1.4:x<19?1.6:x<20?1.8:2)/100):0,arl=psUp(ibc*arlP/100),ccf=p.ccf?psUp(ibc*(+p.ccfPct||2)/100):0;
+  const sal=psUp(ibc*tSaludInd(ibc,c,PS_MES||'')/100),pen=psUp(ibc*0.16),fsp=x>=4?psUp(ibc*(x<16?1:x<17?1.2:x<18?1.4:x<19?1.6:x<20?1.8:2)/100):0,arl=psUp(ibc*arlP/100),ccf=p.ccf?psUp(ibc*(+p.ccfPct||2)/100):0;
   return {aplica:true,ibc,piso,sal,pen,fsp,arl:emp?0:arl,arlEmp:emp?arl:0,ccf,total:sal+pen+fsp+(emp?0:arl)+ccf,motivo:piso?'El 40 % de los honorarios es menor a 1 SMMLV: se cotiza sobre 1 SMMLV (art. 89 Ley 2277 de 2022 y cláusula séptima del contrato)':'Cotiza sobre el 40 % de los honorarios del mes'}}
-function psRet(p,ing,ss){const cf=psCfg(),U=+cf.uvt||52374,m=p.retModo||'383';if(m==='no'||!(ing>0))return 0;
+function psRet(p,ing,ss){const cf=psCfg(),m=p.retModo||'383';if(m==='no'||!(ing>0))return 0;const y=+(String(PS_MES||todayCO()).slice(0,4));if(y>=2027&&m==='383')return retDepura(ing,ss.aplica&&!ss.man?ss.sal+ss.pen+ss.fsp:0,y).ret;const U=+cf.uvt||52374;
   if(m==='10'||m==='11')return Math.round(ing*(+m)/100/1000)*1000;
   const b0=ing-(ss.aplica&&!ss.man?ss.sal+ss.pen+ss.fsp:0),ex=Math.min(b0*0.25,790/12*U),u=(b0-ex)/U;
   const t=u<=95?0:u<=150?(u-95)*0.19:u<=360?(u-150)*0.28+10:u<=640?(u-360)*0.33+69:u<=945?(u-640)*0.35+162:u<=2300?(u-945)*0.37+268:(u-2300)*0.39+770;
   return Math.round(t*U/1000)*1000}
-function psCalc(p,mes){if(psSeg(p))return psCalcSeg(p,mes);const cf=psCfg(),L=psL(mes,p.id,false)||{ventas:[]},todas=L.ventas||[],V=todas.filter(v=>!v.rev);
+let PS_MES='';
+function psCalc(p,mes){PS_MES=mes;if(psSeg(p))return psCalcSeg(p,mes);const cf=psCfg(),L=psL(mes,p.id,false)||{ventas:[]},todas=L.ventas||[],V=todas.filter(v=>!v.rev);
   const nCred=V.filter(v=>+v.cred>0).length,tc=psTier(cf.cred,nCred),rCred=nCred?(tc?+tc.v:0):0;
   const det=V.map(v=>{const val=+v.valor||0,tv=psTier(cf.veh,val/1e6),bv=Math.round(val*(tv?+tv.p:0)/100),bc=Math.round(rCred*(+v.cred||0)/1e6),dif=Math.max(0,(+v.pbase||0)-(+v.pmin||0)),bd=Math.round(dif*cf.difPct/100),ll=v.ret==='auto'?+cf.llaves.auto:v.ret==='camioneta'?+cf.llaves.camioneta:0,sub=bv+bc+bd+ll,aj=Math.round(Math.min(1,(+v.err||0)*cf.errPct/100)*sub);return {v,pv:tv?+tv.p:0,bv,bc,bd,ll,sub,aj}});
   const sum=k=>det.reduce((a,x)=>a+x[k],0),queja=!!L.queja,bonoDif=sum('bd');
@@ -7652,7 +7720,7 @@ function psCalc(p,mes){if(psSeg(p))return psCalcSeg(p,mes);const cf=psCfg(),L=ps
   const variable=sum('sub')-sum('aj')+cSat+res;
   const ingreso=manual?+L.ingresoManual:fijo+variable+otros;
   const ss=psSS(p,ingreso,L),ret=L.retMan!=null&&L.retMan!==''?+L.retMan:psRet(p,ingreso,ss);
-  const descSS=ss.aplica&&(L.ssQuien||p.ssModo||'desc')==='desc'?ss.total:0;
+  const descSS=ss.aplica&&(retObligAportes(mes)||(L.ssQuien||p.ssModo||'desc')==='desc')?ss.total:0;
   const neto=ingreso-descSS-ret-desc;
   return {L,det,nVeh:V.length,nRev:todas.length-V.length,nCred,rCred,bv:sum('bv'),bc:sum('bc'),bd:bonoDif,ll:sum('ll'),aj:sum('aj'),pSat,cSat,res,queja,otros,desc,fijo:manual?0:fijo,variable:manual?0:variable,manual,ingreso,ss,ret,descSS,neto,hay:!!(todas.length||manual||L.otros&&L.otros.length)}}
 const psMesTxt=m=>{const [y,mm]=m.split('-').map(Number);return MESESL[mm-1]+' '+y};
@@ -8510,12 +8578,12 @@ function portalBind(){const s=$('#ppSalir');if(s)s.onclick=()=>{PP.d=null;PP.aut
 
 /* ================= vista ================= */
 function renderTH(){
-  const subs=[['disc','Llamados y descargos'],['perm','Permisos y licencias'],['dot','Dotación'],['exp','Expediente y documentos'],['sel','Selección'],['verif','Verificación de ingreso'],['eval','Evaluación de desempeño'],['firma','Firma electrónica'],['rit','Reglamento interno'],['portal','Portal de empleados']];
+  const subs=[['disc','Llamados y descargos'],['perm','Permisos y licencias'],['dot','Dotación'],['exp','Expediente y documentos'],['sel','Selección'],['verif','Verificación de ingreso'],['eval','Evaluación de desempeño'],['contr','Contratistas'],['firma','Firma electrónica'],['rit','Reglamento interno'],['portal','Portal de empleados']];
   let h=`<div class="bar"><h2 class="grow">Talento humano</h2></div><nav class="tabs" style="margin-bottom:14px">${subs.map(([k,l])=>`<button class="free" data-ths="${k}" aria-selected="${TH.sub===k}">${l}</button>`).join('')}</nav>`;
-  h+=({disc:renderDisc,perm:renderPerm,dot:renderDot,exp:renderExp,sel:renderSel,verif:renderVerif,eval:renderEval,firma:renderFirma,rit:renderRIT,portal:renderPortalAdmin})[TH.sub]();
+  h+=({disc:renderDisc,perm:renderPerm,dot:renderDot,exp:renderExp,sel:renderSel,verif:renderVerif,eval:renderEval,contr:renderContr,firma:renderFirma,rit:renderRIT,portal:renderPortalAdmin})[TH.sub]();
   $('#v-th').innerHTML=h;
   document.querySelectorAll('[data-ths]').forEach(b=>b.onclick=()=>{TH.sub=b.dataset.ths;TH.f=null;TH.ask=null;renderTH()});
-  ({disc:bindDisc,perm:bindPerm,dot:bindDot,exp:bindExp,sel:bindSel,verif:bindVerif,eval:bindEval,firma:bindFirma,rit:bindRIT,portal:bindPortalAdmin})[TH.sub]();
+  ({disc:bindDisc,perm:bindPerm,dot:bindDot,exp:bindExp,sel:bindSel,verif:bindVerif,eval:bindEval,contr:bindContr,firma:bindFirma,rit:bindRIT,portal:bindPortalAdmin})[TH.sub]();
   document.querySelectorAll('[data-ia]').forEach(b=>b.onclick=()=>iaRedactar(b,b.dataset.ia,b.dataset.iains));
   lockUI();
 }

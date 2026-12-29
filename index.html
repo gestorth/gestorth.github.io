@@ -4098,7 +4098,7 @@ function provMes(mes){
     const SV=k=>parts.reduce((a,r)=>a+(+r[k]||0),0),SP=k=>parts.reduce((a,r)=>a+(+((r.pr||{})[k])||0),0);
     const pr={base:SV('basePrest'),ces:SP('ces'),int:SP('int'),prima:SP('prima'),vac:SP('vac'),baseVac:parts.every(r=>r.pr&&r.pr.baseVac!=null)?SP('baseVac'):null};pr.tot=pr.ces+pr.int+pr.prima+pr.vac;
     const a=f.ap,ap={salud:a.saludPat,pension:a.penPat,arl:a.arl,caja:a.ccf,sena:a.sena,icbf:a.icbf};ap.tot=ap.salud+ap.pension+ap.arl+ap.caja+ap.sena+ap.icbf;
-    const dev=SV('dev');out.push({e,dev,ibc:f.ibc,cl:f.cl,exo:f.exo,pr,ap,costo:dev+pr.tot+ap.tot,guardada:tipos.every(t=>ci[`${mes}_${t}`])});
+    const dev=SV('dev');out.push({e,dev,ibc:f.ibc,cl:f.cl,exo:f.exo,pr,ap,costo:dev+pr.tot+ap.tot,guardada:tipos.every(t=>ci[`${mes}_${t}`])||!!ci[`${mes}_mensual`]||!!(ci[`${mes}_q1`]&&ci[`${mes}_q2`])});
   });
   return {mes,tipos,filas:out};
 }
@@ -4650,7 +4650,7 @@ const PL={mes:null};
 function pilaMes(mes){return conAnio(String(mes||'').slice(0,4),()=>pilaMes0(mes))}
 function pilaMes0(mes){
   const c=S.config,ci=S.cierres||{},hay=t=>S.nov[`${mes}_${t}`]||ci[`${mes}_${t}`];
-  const tipos=(hay('q1')||hay('q2'))?['q1','q2']:hay('mensual')?['mensual']:(UI.tipo==='mensual'?['mensual']:['q1','q2']);
+  const tipos=(ci[`${mes}_q1`]||ci[`${mes}_q2`])?['q1','q2']:ci[`${mes}_mensual`]?['mensual']:(hay('q1')||hay('q2'))?['q1','q2']:hay('mensual')?['mensual']:(UI.tipo==='mensual'?['mensual']:['q1','q2']); // lo guardado como pagado manda sobre las novedades sueltas
   const ini=`${mes}-01`,fin=periodo(mes,'mensual').fin,smd=c.smmlv/30,filas=[];
   empAll().forEach(e=>{if(esContratista(e))return;
     if(e.ingreso&&e.ingreso>fin)return;if(e.retiro&&e.retiro<ini)return;

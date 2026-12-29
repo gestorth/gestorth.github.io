@@ -5138,6 +5138,7 @@ async function docxConPlantilla(dz,body,titulo){
     kids.forEach(n=>{if(n===sect)return;if(n.localName==='p'&&dib(n)){[...n.childNodes].forEach(ch=>{if(ch.nodeType===1&&ch.localName!=='pPr'&&!dib(ch))n.removeChild(ch)})}else bodyEl.removeChild(n)});
     nuevos.forEach(n=>bodyEl.insertBefore(n,sect))}
   zip.file('word/document.xml',new XMLSerializer().serializeToString(doc));
+  {const st=zip.file('word/settings.xml');if(st){const t=await st.async('string');zip.file('word/settings.xml',t.replace(/<w:documentProtection[^>]*\/>/g,'').replace(/<w:writeProtection[^>]*\/>/g,'').replace(/<w:formsDesign[^>]*\/>/g,''))}} // el documento queda editable aunque la hoja membrete venga protegida
   for(const f of Object.keys(zip.files).filter(f=>/^word\/(header|footer)\d*\.xml$/.test(f))){const t=await zip.file(f).async('string');if(/\{\{\s*(TITULO|HDR)\s*\}\}/.test(t))zip.file(f,t.replace(/\{\{\s*(TITULO|HDR)\s*\}\}/g,xesc(titulo)))}
   return zip;
 }
@@ -6440,7 +6441,7 @@ PARÁGRAFO QUINTO. MODIFICACIÓN. El día de descanso pactado${rot?', o el siste
 function txtComision(meta,valor){const m=+meta||0,v=+valor||0;
   return `El salario pactado en el presente contrato constituye un salario básico garantizado: el Empleador lo pagará completo cada mes, aunque el Trabajador no alcance la meta comercial. La meta mensual del Trabajador es de ${numLetras(m).replace(/ PESOS$/,'').toLowerCase()} (${m}) negocios, entendidos como los vehículos efectivamente entregados y pagados en el mes calendario con la gestión del Trabajador. Por cada negocio que supere la meta en el mismo mes, el Empleador pagará al Trabajador una comisión de ${mL(v)}. Las comisiones constituyen salario en los términos del artículo 127 del Código Sustantivo del Trabajo, por lo que se tendrán en cuenta para liquidar las prestaciones sociales, las vacaciones, las indemnizaciones y los aportes a seguridad social y parafiscales, e incluyen la remuneración de los descansos dominicales y festivos en la proporción indicada en la cláusula de remuneración. Se liquidarán por mes calendario y se pagarán con la nómina del mes en que se causen o, a más tardar, con la del mes siguiente. No se causará comisión por negocios anulados, desistidos o no pagados por el cliente; si ya se hubiere pagado, el Trabajador autoriza por escrito que su valor se descuente de las comisiones siguientes, previa información del negocio reversado, conforme al artículo 149 del Código Sustantivo del Trabajo. No alcanzar la meta no afecta el salario básico garantizado. La meta y el valor de la comisión solo podrán modificarse por escrito y de mutuo acuerdo.`}
 async function wordOtrosi(e,F,reg){
-  FONT_ACT=fuenteDe('ctr');try{
+  FONT_ACT=S.config.fuenteOtr||'Arial Nova Light';try{
   const c=S.config,D=datosContrato(e,{...F,salario:F.salNuevo||F.salario}),n=reg.n,cls=[];
   OTR.forEach(o=>{if(F[o.k]){const r=o.cl(F,e,D);if(r&&r[1])cls.push(r)}});
   cls.push(['VIGENCIA DE LAS DEMÁS CLÁUSULAS','Las demás cláusulas y condiciones del contrato individual de trabajo que no hayan sido modificadas expresamente mediante el presente otrosí continúan vigentes y sin modificación alguna.']);
@@ -6455,6 +6456,7 @@ async function wordOtrosi(e,F,reg){
   b+=wP(wR(`En constancia se firma en ${D.CIUDAD}, el ${fechaLetrasCtr(F.firma)}, en dos (2) ejemplares del mismo tenor.`,{sz:20}),{jc:'both',before:240,after:700});
   b+=wTbl([[{t:'El Empleador,'},{t:'El Trabajador,'}],[{t:' '},{t:' '}],[{t:'______________________________'},{t:'______________________________'}],[{t:D.REPRESENTANTE.toUpperCase(),b:true},{t:D.NOMBRE,b:true}],[D.CARGO_REPRESENTANTE,(D.TDOC_C||'C.C.')+' '+D.CEDULA]].map(r=>r.map(x=>typeof x==='object'?{...x,sz:20}:{t:x,sz:20})),[4419,4419],{noBorder:true});
   const mo=(F.cDir&&manualDe(F.cargoDir))||(F.cCargo&&manualDe(F.cargoNuevo));if(mo)b+='<w:p><w:r><w:br w:type="page"/></w:r></w:p>'+wP(wR(`ANEXO AL OTROSÍ No. ${n}`,{b:true,sz:20}),{jc:'center',after:120})+manualXml(mo,e)+firmaManual(e);
+  b=b.replace(/<w:sz w:val="20"\/>/g,'<w:sz w:val="22"/>').replace(/<w:szCs w:val="20"\/>/g,'<w:szCs w:val="22"/>').replace(/w:after="160"/g,'w:after="80"').replace(/w:after="700"/g,'w:after="300"').replace(/w:before="240"/g,'w:before="120"'); // otrosí: Arial Nova Light 11, en una sola hoja
   await generarDocx(b,'Otrosí al contrato de trabajo',nomDoc('Otrosí al contrato de trabajo',D.NOMBRE)+'.docx','ctr');
   }finally{FONT_ACT=null}
 }

@@ -5082,8 +5082,8 @@ async function docxFirmaTH(zip){const c=S.config,m=String(c.firmaTH||'').match(/
 async function generarDocx(body,titulo,nombre,tipo,opt={}){
   const PG=opt.pg||{w:12240,h:15840,t:2000,r:1701,b:1417,l:1701,hd:600},TW=PG.w-PG.l-PG.r;
   if(typeof JSZip==='undefined'){toast('No se pudo cargar el generador de Word. Revise la conexión.');return}
-  let zip;let dz=tipo?disenoDe(tipo):null;if(!dz&&tipo&&tipo!=='liq'&&!opt.pg){for(const k of ['ctr','cert','liq',...Object.keys(S.config.disenos||{})]){const x=disenoDe(k);if(x){dz=x;break}}} // sin diseño propio: usa la hoja membrete subida para otro documento
-  if(dz&&MODO==='escalautos'&&!(await disTieneMembrete(dz)))dz=null;
+  let zip;let dz=tipo?disenoDe(tipo):null;if(dz&&!(await disTieneMembrete(dz)))dz=null; // un Word sin imágenes no es hoja membrete: se busca la de otro documento
+  if(!dz&&tipo&&tipo!=='liq'&&!opt.pg){for(const k of ['ctr','cert','otr','liq',...Object.keys(S.config.disenos||{})]){const x=disenoDe(k);if(x&&await disTieneMembrete(x)){dz=x;break}}} // sin diseño propio: usa la hoja membrete subida para otro documento
   if(dz&&dz.tipo==='docx'){try{zip=await docxConPlantilla(dz,body,titulo)}catch(e){toast('No se pudo usar el Word del diseño; revise el archivo en Parámetros');return}}
   else if(dz&&dz.tipo==='img')zip=await docxConFondo(dz,body,opt.pg);
   else if(!dz&&!opt.pg&&tipo!=='liq'&&!(esEscM())&&(dz=await membreteAuto().catch(()=>null)))zip=await docxConFondo(dz,body,opt.pg);

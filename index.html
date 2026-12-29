@@ -5079,6 +5079,15 @@ async function docxFirmaTH(zip){const c=S.config,m=String(c.firmaTH||'').match(/
   const rf='word/_rels/document.xml.rels';let rels=zip.file(rf)?await zip.file(rf).async('string'):'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
   zip.file(rf,rels.replace('</Relationships>',`<Relationship Id="rIdFirmaTH" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/firmaTH.${ext}"/></Relationships>`));
   let ct=await zip.file('[Content_Types].xml').async('string');if(!new RegExp('Extension="'+ext+'"','i').test(ct))zip.file('[Content_Types].xml',ct.replace(/(<Types [^>]*>)/,`$1<Default Extension="${ext}" ContentType="image/${ext}"/>`))}
+/* paquete Word como lo hace Word: sin carpetas sueltas, [Content_Types] primero, con propiedades del documento y sin protección: abre editable */
+async function docxLimpio(zip){const z=new JSZip(),ks=Object.keys(zip.files).filter(k=>!zip.files[k].dir);const ord=['[Content_Types].xml','_rels/.rels',...ks.filter(k=>k!=='[Content_Types].xml'&&k!=='_rels/.rels')];
+  for(const k of ord){if(!zip.files[k])continue;let d=await zip.files[k].async('uint8array');if(k==='word/settings.xml'){d=new TextEncoder().encode(new TextDecoder().decode(d).replace(/<w:documentProtection[^>]*\/>/g,'').replace(/<w:writeProtection[^>]*\/>/g,''))}z.file(k,d,{createFolders:false})}
+  const now=new Date().toISOString().slice(0,19)+'Z';
+  if(!z.files['docProps/core.xml']){z.file('docProps/core.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:creator>Gestor Talento Humano</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>`,{createFolders:false});
+    z.file('docProps/app.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Microsoft Office Word</Application><DocSecurity>0</DocSecurity></Properties>`,{createFolders:false});
+    let ct=await z.files['[Content_Types].xml'].async('string');if(!/docProps\/core/.test(ct))ct=ct.replace('</Types>','<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>');z.file('[Content_Types].xml',ct,{createFolders:false});
+    let rl=await z.files['_rels/.rels'].async('string');if(!/core-properties/.test(rl))rl=rl.replace('</Relationships>','<Relationship Id="rIdC" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rIdA" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>');z.file('_rels/.rels',rl,{createFolders:false})}
+  return z}
 async function generarDocx(body,titulo,nombre,tipo,opt={}){
   const PG=opt.pg||{w:12240,h:15840,t:2000,r:1701,b:1417,l:1701,hd:600},TW=PG.w-PG.l-PG.r;
   if(typeof JSZip==='undefined'){toast('No se pudo cargar el generador de Word. Revise la conexión.');return}
@@ -5108,6 +5117,7 @@ async function generarDocx(body,titulo,nombre,tipo,opt={}){
   }
   try{await docxFirmaRL(zip)}catch(e){console.error('firma RL',e)}
   try{await docxFirmaTH(zip)}catch(e){console.error('firma TH',e)}
+  try{zip=await docxLimpio(zip)}catch(e){console.error('docx limpio',e)}
   const blob=await zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
   await guardarArchivo(nombre,blob);
 }
@@ -6459,7 +6469,7 @@ async function wordOtrosi(e,F,reg){
   b+=wP(wR(`En constancia se firma en ${D.CIUDAD}, el ${fechaLetrasCtr(F.firma)}, en dos (2) ejemplares del mismo tenor.`,{sz:20}),{jc:'both',before:240,after:700});
   b+=wTbl([[{t:'El Empleador,'},{t:'El Trabajador,'}],[{t:' '},{t:' '}],[{t:'______________________________'},{t:'______________________________'}],[{t:D.REPRESENTANTE.toUpperCase(),b:true},{t:D.NOMBRE,b:true}],[D.CARGO_REPRESENTANTE,(D.TDOC_C||'C.C.')+' '+D.CEDULA]].map(r=>r.map(x=>typeof x==='object'?{...x,sz:20}:{t:x,sz:20})),[4419,4419],{noBorder:true});
   const mo=(F.cDir&&manualDe(F.cargoDir))||(F.cCargo&&manualDe(F.cargoNuevo));if(mo)b+='<w:p><w:r><w:br w:type="page"/></w:r></w:p>'+wP(wR(`ANEXO AL OTROSÍ No. ${n}`,{b:true,sz:20}),{jc:'center',after:120})+manualXml(mo,e)+firmaManual(e);
-  b=b.replace(/<w:sz w:val="20"\/>/g,'<w:sz w:val="22"/>').replace(/<w:szCs w:val="20"\/>/g,'<w:szCs w:val="22"/>').replace(/w:after="160"/g,'w:after="80"').replace(/w:after="700"/g,'w:after="300"').replace(/w:before="240"/g,'w:before="120"').replace(/w:line="264"/g,'w:line="240"').replace(/w:after="120"/g,'w:after="60"').replace(/w:after="240"/g,'w:after="120"').replace(/w:after="300"/g,'w:after="160"'); // otrosí: Arial Nova Light 11, en una sola hoja
+  b=b.replace(/<w:sz w:val="20"\/>/g,'<w:sz w:val="22"/>').replace(/<w:szCs w:val="20"\/>/g,'<w:szCs w:val="22"/>').replace(/w:after="160"/g,'w:after="80"').replace(/w:after="700"/g,'w:after="300"').replace(/w:before="240"/g,'w:before="120"').replace(/w:line="264"/g,'w:line="240"').replace(/w:after="120"/g,'w:after="60"').replace(/w:after="240"/g,'w:after="120"').replace(/w:after="300"/g,'w:after="160"').replace(/w:line="\d+" w:lineRule="auto"/g,'w:line="250" w:lineRule="exact"'); // otrosí: Arial Nova Light 11, en una sola hoja (interlineado exacto: no depende de la letra)
   await generarDocx(b,'Otrosí al contrato de trabajo',nomDoc('Otrosí al contrato de trabajo',D.NOMBRE)+'.docx','ctr');
   }finally{FONT_ACT=null}
 }

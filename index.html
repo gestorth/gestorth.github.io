@@ -3274,7 +3274,7 @@ async function docxAPdf(blob,PL,opt={}){
     line:sp&&at(sp,'line')?+at(sp,'line'):null,rule:sp?at(sp,'lineRule')||'auto':'auto',left:tw(at(ind,'left')||at(ind,'start')),right:tw(at(ind,'right')||at(ind,'end')),hang:tw(at(ind,'hanging')),first:tw(at(ind,'firstLine')),pb:!!kid(pr,'pageBreakBefore')}};
   const fnt=st=>F[(st.b?'b':'')+(st.i?'i':'')||'r'];
   // arma líneas de un párrafo para un ancho dado; devuelve [{items,w,h,asc,last}]
-  const lineas=(p,width,k)=>{const P=pProps(p),R=runsDe(p),tokens=[];
+  const lineas=(p,width,k)=>{const P=pProps(p),R=runsDe(p),tokens=[];if(!R.length&&(IMGP.get(p)||[]).length)return {P,L:[]};
     R.forEach(r=>{if(r.t!==undefined){let t=r.st.caps?r.t.toUpperCase():r.t;t.split(/( +)/).forEach(s=>{if(s)tokens.push({s,sp:/^ +$/.test(s),st:r.st})})}else tokens.push(r)});
     const L=[];let cur=[],x=0,maxSz=0;const x0=P.left-P.hang+P.first,lineH=sz=>P.line&&P.rule!=='auto'?P.line/20*(P.rule==='exact'?1:1)*k:(P.line?P.line/240:1)*sz*1.15;
     const push=(last)=>{while(cur.length&&cur[cur.length-1].sp)cur.pop();const sz=maxSz||(R[0]&&R[0].st.sz*k)||11*k;L.push({items:cur,w:x,h:Math.max(lineH(sz),P.rule==='exact'?0:sz*1.15),sz,last,x0:L.length?P.left:x0});cur=[];x=0;maxSz=0};
@@ -3293,19 +3293,23 @@ async function docxAPdf(blob,PL,opt={}){
     const base=y-ln.h+(ln.h-ln.sz*1.15)/2+ln.sz*0.25+ (ln.h>ln.sz*1.15?0:0);
     for(const it of ln.items){if(it.tab){x+=it.w;continue}if(it.sp){if(it.st.u)pg.drawLine({start:{x,y:base-1.2},end:{x:x+it.w+extra,y:base-1.2},thickness:.5,color:rgb(0,0,0)});x+=it.w+extra;continue}
       pg.drawText(it.s,{x,y:base,size:it.sz,font:fnt(it.st),color:rgb(0,0,0)});if(it.st.u)pg.drawLine({start:{x,y:base-1.2},end:{x:x+it.w,y:base-1.2},thickness:.5,color:rgb(0,0,0)});x+=it.w}};
+  const IMGP=new Map();for(const p of body.getElementsByTagNameNS(W_,'p')){if(p.getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/main','blip').length)IMGP.set(p,await dibujos(p,'word/',dRels))}
   const maquetar=async(k,dibujar)=>{let pages=[],pg=null,y=0;const nueva=()=>{pages.push(1);if(dibujar){pg=doc.addPage([PW,PH]);fondo(pg)}y=PH-M.t};
     const fondo=p=>{for(const d of hdr.imgs){const x=d.x??M.l,yy=d.y??M.h;p.drawImage(d.im,{x,y:PH-yy-d.h,width:d.w,height:d.h})}
       let hy=PH-M.h;for(const hp of hdr.paras){if(!runsDe(hp).some(r=>r.t&&r.t.trim()))continue;const {P,L}=lineas(hp,PW-M.l-M.r,k);hy-=P.before;for(const ln of L){if(ln.pb)continue;pintarLinea(p,ln,M.l,hy,PW-M.l-M.r,P);hy-=ln.h}hy-=P.after}};
     nueva();const width=PW-M.l-M.r,bottom=M.b;
     const parrafo=(p,X,wd,yy,enCelda)=>{const {P,L}=lineas(p,wd,k);if(P.pb&&!enCelda&&y<PH-M.t-1){nueva();yy=y}yy-=P.before*k;
-      for(const ln of L){if(ln.pb){if(!enCelda){nueva();yy=y}continue}if(!enCelda&&yy-ln.h<bottom){nueva();yy=y}if(dibujar)pintarLinea(pg,ln,X,yy,wd,P);yy-=ln.h}return yy-P.after*k};
+      for(const ln of L){if(ln.pb){if(!enCelda){nueva();yy=y}continue}if(!enCelda&&yy-ln.h<bottom){nueva();yy=y}if(dibujar)pintarLinea(pg,ln,X,yy,wd,P);yy-=ln.h}
+      for(const d of (IMGP.get(p)||[])){if(d.anchor){if(dibujar)pg.drawImage(d.im,{x:d.x??M.l,y:PH-(d.y??M.t)-d.h,width:d.w,height:d.h});continue}
+        let w=d.w*k,h=d.h*k;if(w>wd){h=h*wd/w;w=wd}if(!enCelda&&yy-h<bottom){nueva();yy=y}if(dibujar)pg.drawImage(d.im,{x:X+(P.jc==='center'?(wd-w)/2:P.jc==='right'?wd-w:P.left),y:yy-h,width:w,height:h});yy-=h}
+      return yy-P.after*k};
     for(const n of kids(body)){
-      if(n.localName==='p'){const imgsP=dibujar?await dibujos(n,'word/',dRels):[];y=parrafo(n,M.l,width,y,false);for(const d of imgsP){if(d.anchor)pg.drawImage(d.im,{x:d.x??M.l,y:PH-(d.y??M.t)-d.h,width:d.w,height:d.h});else{if(y-d.h<bottom)nueva();pg.drawImage(d.im,{x:M.l+(pProps(n).jc==='center'?(width-d.w)/2:0),y:y-d.h,width:d.w,height:d.h});y-=d.h}}}
+      if(n.localName==='p'){y=parrafo(n,M.l,width,y,false)}
       else if(n.localName==='tbl'){const grid=kids(kid(n,'tblGrid'),'gridCol').map(g=>tw(at(g,'w'))),tb=kid(kid(n,'tblPr'),'tblBorders'),borde=tb&&kids(tb).some(b=>!['nil','none'].includes(at(b,'val')));
         for(const tr of kids(n,'tr')){const cells=kids(tr,'tc');let ws=cells.map((tc,i)=>tw(at(kid(kid(tc,'tcPr'),'tcW'),'w'))||grid[i]||width/cells.length);
           const tot=ws.reduce((a,b)=>a+b,0);if(tot>width+1)ws=ws.map(w=>w*width/tot);const pad=5.4;
-          const alto=cells.map((tc,i)=>{let yy=0;for(const p of kids(tc,'p')){const {P,L}=lineas(p,ws[i]-2*pad,k);yy+=P.before*k+L.reduce((a,l)=>a+(l.h||0),0)+P.after*k}return yy});const h=Math.max(...alto,0)+2;
-          if(y-h<bottom)nueva();let x=M.l;cells.forEach((tc,i)=>{let yy=y-1;for(const p of kids(tc,'p'))yy=parrafo(p,x+pad,ws[i]-2*pad,yy,true);if(borde&&dibujar)pg.drawRectangle({x,y:y-h,width:ws[i],height:h,borderColor:rgb(.3,.3,.3),borderWidth:.5});x+=ws[i]});y-=h}
+          const alto=cells.map((tc,i)=>{let yy=0;for(const p of kids(tc,'p')){const {P,L}=lineas(p,ws[i]-2*pad,k);yy+=P.before*k+L.reduce((a,l)=>a+(l.h||0),0)+P.after*k+(IMGP.get(p)||[]).filter(d=>!d.anchor).reduce((a,d)=>a+Math.min(d.h*k,d.h*(ws[i]-2*pad)/d.w),0)}return yy});const h=Math.max(...alto,0)+2;
+          if(y-h<bottom)nueva();let x=M.l;const conImg=cells.some(tc=>kids(tc,'p').some(p=>IMGP.has(p)));cells.forEach((tc,i)=>{let yy=y-1-(conImg?h-2-alto[i]:0); /* fila con firma: las demás celdas se alinean abajo */for(const p of kids(tc,'p'))yy=parrafo(p,x+pad,ws[i]-2*pad,yy,true);if(borde&&dibujar)pg.drawRectangle({x,y:y-h,width:ws[i],height:h,borderColor:rgb(.3,.3,.3),borderWidth:.5});x+=ws[i]});y-=h}
         y-=2}}
     return pages.length};
   let k=1;if(opt.unaHoja){for(const kk of [1,.97,.94,.91,.88,.85,.82]){k=kk;if(await maquetar(kk,false)<=1)break}}

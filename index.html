@@ -3240,6 +3240,76 @@ function panelMail(lista,P,O={}){const HOST=O.host||'#detalle';const ya=mailEnvi
     bitacora(`Envió por correo ${ok} ${O.pref?'comprobante':'desprendible'}${ok===1?'':'s'} de ${P.key}${mal?` (${mal} con error)`:''}`);saveLocal();bt.disabled=false;
     nota.textContent=mal?`Enviados ${ok}; ${mal} no se pudieron enviar (pase el mouse sobre «No se envió» para ver el motivo).`:`Listo: ${ok} ${ok===1?(O.pal||'desprendible'):(O.pals||(O.pal||'desprendible')+'s')} enviado${ok===1?'':'s'}.`;toast(nota.textContent)}}
 
+/* ---------- Word (.docx generado por la app) → PDF no editable, con la hoja membrete ---------- */
+async function docxAPdf(blob,PL,opt={}){
+  const {PDFDocument,StandardFonts,rgb}=PL,zip=await JSZip.loadAsync(blob),W_='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  const rd=async p=>{const f=zip.file(p);return f?await f.async('string'):''},xml=s=>new DOMParser().parseFromString(s,'application/xml');
+  const kids=(n,ln)=>n?[...n.childNodes].filter(x=>x.nodeType===1&&(!ln||x.localName===ln)):[],kid=(n,ln)=>kids(n,ln)[0]||null,at=(n,a)=>n?(n.getAttributeNS(W_,a)??n.getAttribute('w:'+a)):null;
+  const rels=async p=>{const m={},d=xml(await rd(p.replace(/([^/]+)$/,'_rels/$1.rels')));[...d.getElementsByTagName('Relationship')].forEach(r=>m[r.getAttribute('Id')]=r.getAttribute('Target'));return m};
+  const doc=await PDFDocument.create(),F={r:await doc.embedFont(StandardFonts.Helvetica),b:await doc.embedFont(StandardFonts.HelveticaBold),i:await doc.embedFont(StandardFonts.HelveticaOblique),bi:await doc.embedFont(StandardFonts.HelveticaBoldOblique)};
+  if(opt.titulo)doc.setTitle(opt.titulo);if(opt.autor)doc.setAuthor(opt.autor);
+  const enc=(t,f)=>{let o='';for(const ch of t){try{f.encodeText(ch);o+=ch}catch(x){o+=ch==='\u2014'||ch==='\u2013'?'-':ch==='\u2018'||ch==='\u2019'?"'":ch==='\u201c'||ch==='\u201d'?'"':ch==='\u00a0'?' ':''}}return o};
+  const D=xml(await rd('word/document.xml')),body=D.getElementsByTagNameNS(W_,'body')[0],sect=kid(body,'sectPr');
+  const pgSz=kid(sect,'pgSz'),pgMar=kid(sect,'pgMar'),tw=v=>(+v||0)/20;
+  const PW=tw(at(pgSz,'w'))||612,PH=tw(at(pgSz,'h'))||792,M={t:tw(at(pgMar,'top'))||72,b:tw(at(pgMar,'bottom'))||72,l:tw(at(pgMar,'left'))||72,r:tw(at(pgMar,'right'))||72,h:tw(at(pgMar,'header'))||36};
+  const dRels=await rels('word/document.xml'),imgs={};
+  const imagen=async(target,base)=>{const p=(base+target).replace(/[^/]+\/\.\.\//g,'');if(imgs[p]!==undefined)return imgs[p];const f=zip.file(p);let im=null;
+    if(f){const u8=await f.async('uint8array');try{im=/\.png$/i.test(p)?await doc.embedPng(u8):/\.jpe?g$/i.test(p)?await doc.embedJpg(u8):null}catch(e){im=null}}return imgs[p]=im};
+  // encabezado: imágenes (membrete) y texto
+  let hdr={imgs:[],paras:[]};const hRef=kids(sect,'headerReference').find(h=>at(h,'type')!=='first')||kid(sect,'headerReference');
+  const dibujos=async(nodo,base,rl)=>{const out=[];for(const dr of nodo.getElementsByTagNameNS('http://schemas.openxmlformats.org/drawingml/2006/main','blip')){
+      const id=dr.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','embed');if(!id||!rl[id])continue;const im=await imagen(rl[id],base);if(!im)continue;
+      let a=dr;while(a&&a.localName!=='anchor'&&a.localName!=='inline')a=a.parentNode;if(!a)continue;const ext=[...a.childNodes].find(x=>x.localName==='extent'),emu=v=>(+v||0)/12700;
+      const w=emu(ext&&ext.getAttribute('cx')),h=emu(ext&&ext.getAttribute('cy'));let x=null,y=null,rel='page';
+      if(a.localName==='anchor'){const ph=[...a.childNodes].find(n=>n.localName==='positionH'),pv=[...a.childNodes].find(n=>n.localName==='positionV');const off=n=>{const o=n&&[...n.childNodes].find(c=>c.localName==='posOffset');return o?emu(o.textContent):0};
+        x=off(ph);y=off(pv);const rh=ph&&ph.getAttribute('relativeFrom'),rv=pv&&pv.getAttribute('relativeFrom');if(rh&&rh!=='page')x+=M.l;if(rv&&rv!=='page')y+=rv==='topMargin'?0:M.h}
+      out.push({im,w,h,x,y,anchor:a.localName==='anchor'})}return out};
+  if(hRef){const t=dRels[hRef.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id')];if(t){const p='word/'+t,H=xml(await rd(p)),hr=await rels(p);
+    hdr.imgs=await dibujos(H.documentElement,'word/',hr);hdr.paras=kids(H.documentElement,'p')}}
+  // ---- maquetación ----
+  const runsDe=p=>{const out=[];const rp=(r)=>{const pr=kid(r,'rPr'),on=n=>{const e=kid(pr,n);return !!e&&at(e,'val')!=='0'&&at(e,'val')!=='false'};const sz=kid(pr,'sz');
+      return {b:on('b'),i:on('i'),u:!!kid(pr,'u')&&at(kid(pr,'u'),'val')!=='none',caps:on('caps'),sz:sz?(+at(sz,'val'))/2:11}};
+    const walk=n=>{for(const c of kids(n)){if(c.localName==='r'){const st=rp(c);for(const x of kids(c)){if(x.localName==='t')out.push({t:x.textContent,st});else if(x.localName==='tab')out.push({tab:1,st});else if(x.localName==='br')out.push(at(x,'type')==='page'?{pb:1,st}:{br:1,st})}}else if(['hyperlink','smartTag','ins','sdt','sdtContent','fldSimple'].includes(c.localName))walk(c)}};walk(p);return out};
+  const pProps=p=>{const pr=kid(p,'pPr'),sp=kid(pr,'spacing'),ind=kid(pr,'ind'),jc=kid(pr,'jc');return {jc:jc?at(jc,'val'):'left',before:tw(at(sp,'before')),after:sp&&at(sp,'after')!==null?tw(at(sp,'after')):(opt.after??8),
+    line:sp&&at(sp,'line')?+at(sp,'line'):null,rule:sp?at(sp,'lineRule')||'auto':'auto',left:tw(at(ind,'left')||at(ind,'start')),right:tw(at(ind,'right')||at(ind,'end')),hang:tw(at(ind,'hanging')),first:tw(at(ind,'firstLine')),pb:!!kid(pr,'pageBreakBefore')}};
+  const fnt=st=>F[(st.b?'b':'')+(st.i?'i':'')||'r'];
+  // arma líneas de un párrafo para un ancho dado; devuelve [{items,w,h,asc,last}]
+  const lineas=(p,width,k)=>{const P=pProps(p),R=runsDe(p),tokens=[];
+    R.forEach(r=>{if(r.t!==undefined){let t=r.st.caps?r.t.toUpperCase():r.t;t.split(/( +)/).forEach(s=>{if(s)tokens.push({s,sp:/^ +$/.test(s),st:r.st})})}else tokens.push(r)});
+    const L=[];let cur=[],x=0,maxSz=0;const x0=P.left-P.hang+P.first,lineH=sz=>P.line&&P.rule!=='auto'?P.line/20*(P.rule==='exact'?1:1)*k:(P.line?P.line/240:1)*sz*1.15;
+    const push=(last)=>{while(cur.length&&cur[cur.length-1].sp)cur.pop();const sz=maxSz||(R[0]&&R[0].st.sz*k)||11*k;L.push({items:cur,w:x,h:Math.max(lineH(sz),P.rule==='exact'?0:sz*1.15),sz,last,x0:L.length?P.left:x0});cur=[];x=0;maxSz=0};
+    const avail=()=>width-P.right-(L.length?P.left:x0);
+    for(const tk of tokens){if(tk.br){push(true);continue}if(tk.pb){push(true);L.push({pb:1});continue}const sz=tk.st.sz*k;
+      if(tk.tab){const base=L.length?P.left:x0,abs=base+x,nx=(P.hang&&abs<P.left)?P.left:Math.floor(abs/36+1)*36;cur.push({tab:1,w:nx-abs,st:tk.st});x+=nx-abs;maxSz=Math.max(maxSz,sz);continue}
+      const f=fnt(tk.st),s=enc(tk.s,f),w=f.widthOfTextAtSize(s,sz);
+      if(!tk.sp&&x+w>avail()&&cur.some(c=>!c.sp)){push(false)}
+      if(tk.sp&&!cur.length&&L.length)continue;
+      if(!tk.sp&&w>avail()){let part='';for(const ch of s){if(x+f.widthOfTextAtSize(part+ch,sz)>avail()&&part){cur.push({s:part,w:f.widthOfTextAtSize(part,sz),st:tk.st,sz});x+=f.widthOfTextAtSize(part,sz);push(false);part=''}part+=ch}
+        if(part){const ww=f.widthOfTextAtSize(part,sz);cur.push({s:part,w:ww,st:tk.st,sz});x+=ww;maxSz=Math.max(maxSz,sz)}continue}
+      cur.push({s,w,st:tk.st,sz,sp:tk.sp});x+=w;maxSz=Math.max(maxSz,sz)}
+    push(true);return {P,L}};
+  const pintarLinea=(pg,ln,X,y,width,P)=>{if(!pg)return;const free=width-P.right-ln.x0-ln.w,gaps=ln.items.filter(i=>i.sp).length;let x=X+ln.x0,extra=0;
+    if(P.jc==='center')x+=free/2;else if(P.jc==='right'||P.jc==='end')x+=free;else if((P.jc==='both'||P.jc==='distribute')&&!ln.last&&gaps)extra=free/gaps;
+    const base=y-ln.h+(ln.h-ln.sz*1.15)/2+ln.sz*0.25+ (ln.h>ln.sz*1.15?0:0);
+    for(const it of ln.items){if(it.tab){x+=it.w;continue}if(it.sp){if(it.st.u)pg.drawLine({start:{x,y:base-1.2},end:{x:x+it.w+extra,y:base-1.2},thickness:.5,color:rgb(0,0,0)});x+=it.w+extra;continue}
+      pg.drawText(it.s,{x,y:base,size:it.sz,font:fnt(it.st),color:rgb(0,0,0)});if(it.st.u)pg.drawLine({start:{x,y:base-1.2},end:{x:x+it.w,y:base-1.2},thickness:.5,color:rgb(0,0,0)});x+=it.w}};
+  const maquetar=async(k,dibujar)=>{let pages=[],pg=null,y=0;const nueva=()=>{pages.push(1);if(dibujar){pg=doc.addPage([PW,PH]);fondo(pg)}y=PH-M.t};
+    const fondo=p=>{for(const d of hdr.imgs){const x=d.x??M.l,yy=d.y??M.h;p.drawImage(d.im,{x,y:PH-yy-d.h,width:d.w,height:d.h})}
+      let hy=PH-M.h;for(const hp of hdr.paras){if(!runsDe(hp).some(r=>r.t&&r.t.trim()))continue;const {P,L}=lineas(hp,PW-M.l-M.r,k);hy-=P.before;for(const ln of L){if(ln.pb)continue;pintarLinea(p,ln,M.l,hy,PW-M.l-M.r,P);hy-=ln.h}hy-=P.after}};
+    nueva();const width=PW-M.l-M.r,bottom=M.b;
+    const parrafo=(p,X,wd,yy,enCelda)=>{const {P,L}=lineas(p,wd,k);if(P.pb&&!enCelda&&y<PH-M.t-1){nueva();yy=y}yy-=P.before*k;
+      for(const ln of L){if(ln.pb){if(!enCelda){nueva();yy=y}continue}if(!enCelda&&yy-ln.h<bottom){nueva();yy=y}if(dibujar)pintarLinea(pg,ln,X,yy,wd,P);yy-=ln.h}return yy-P.after*k};
+    for(const n of kids(body)){
+      if(n.localName==='p'){const imgsP=dibujar?await dibujos(n,'word/',dRels):[];y=parrafo(n,M.l,width,y,false);for(const d of imgsP){if(d.anchor)pg.drawImage(d.im,{x:d.x??M.l,y:PH-(d.y??M.t)-d.h,width:d.w,height:d.h});else{if(y-d.h<bottom)nueva();pg.drawImage(d.im,{x:M.l+(pProps(n).jc==='center'?(width-d.w)/2:0),y:y-d.h,width:d.w,height:d.h});y-=d.h}}}
+      else if(n.localName==='tbl'){const grid=kids(kid(n,'tblGrid'),'gridCol').map(g=>tw(at(g,'w'))),tb=kid(kid(n,'tblPr'),'tblBorders'),borde=tb&&kids(tb).some(b=>!['nil','none'].includes(at(b,'val')));
+        for(const tr of kids(n,'tr')){const cells=kids(tr,'tc');let ws=cells.map((tc,i)=>tw(at(kid(kid(tc,'tcPr'),'tcW'),'w'))||grid[i]||width/cells.length);
+          const tot=ws.reduce((a,b)=>a+b,0);if(tot>width+1)ws=ws.map(w=>w*width/tot);const pad=5.4;
+          const alto=cells.map((tc,i)=>{let yy=0;for(const p of kids(tc,'p')){const {P,L}=lineas(p,ws[i]-2*pad,k);yy+=P.before*k+L.reduce((a,l)=>a+(l.h||0),0)+P.after*k}return yy});const h=Math.max(...alto,0)+2;
+          if(y-h<bottom)nueva();let x=M.l;cells.forEach((tc,i)=>{let yy=y-1;for(const p of kids(tc,'p'))yy=parrafo(p,x+pad,ws[i]-2*pad,yy,true);if(borde&&dibujar)pg.drawRectangle({x,y:y-h,width:ws[i],height:h,borderColor:rgb(.3,.3,.3),borderWidth:.5});x+=ws[i]});y-=h}
+        y-=2}}
+    return pages.length};
+  let k=1;if(opt.unaHoja){for(const kk of [1,.97,.94,.91,.88,.85,.82]){k=kk;if(await maquetar(kk,false)<=1)break}}
+  await maquetar(k,true);return await doc.save()}
 /* ---------- comprobante de pago de prima de servicios (media carta) ---------- */
 async function pdfPrima(r,P,PL,logoBytes,logoTipo,docIn){
   const {PDFDocument,StandardFonts,rgb}=PL,c=S.config,doc=docIn||await PDFDocument.create(),e=S.emps[r.e.id]||r.e;
@@ -6782,10 +6852,11 @@ function bindContratos(){
   const incR=$('#ctIncR');if(incR)incR.onclick=async()=>{if(typeof JSZip==='undefined')return toast('No se pudo cargar el compresor. Revise la conexión.');const L=incMinHechos(),zip=new JSZip(),orig=guardarArchivo;toast(`Generando ${L.length} otrosíes…`);
     try{window.guardarArchivo=async(n,blob)=>{zip.file(n,blob);return true};const fF=(($('#ctIncF')||{}).value||todayCO());for(const [e,reg] of L){reg.F={...reg.F,firma:fF};reg.fecha=fF;persist('emp',e.id);await wordOtrosi(e,reg.F,reg)}}finally{window.guardarArchivo=orig}
     await guardarArchivo(`OTROSIES_SALARIO_MINIMO_2027_${nrm(c.empresa||'EMPRESA').replace(/[^a-z0-9]+/gi,'_').toUpperCase()}.zip`,await zip.generateAsync({type:'blob'}));toast(`${L.length} otrosíes descargados de nuevo (no se crearon otrosíes nuevos)`)};
-  const incM=$('#ctIncM');if(incM)incM.onclick=async()=>{const L=incMinHechos(),docs={},orig=guardarArchivo;toast(`Preparando ${L.length} otrosíes…`);
+  const incM=$('#ctIncM');if(incM)incM.onclick=async()=>{const L=incMinHechos(),docs={},orig=guardarArchivo;let PLx;try{PLx=await cargarPdfLib()}catch(e){return toast('No se pudo cargar el generador de PDF. Revise la conexión a internet.')}toast(`Preparando ${L.length} otrosíes en PDF…`);
     try{let cur=null;window.guardarArchivo=async(n,blob)=>{docs[cur]={n,blob};return true};const fF=(($('#ctIncF')||{}).value||'');for(const [e,reg] of L){cur=e.id;if(fF){reg.F={...reg.F,firma:fF};reg.fecha=fF;persist('emp',e.id)}await wordOtrosi(e,reg.F,reg)}}finally{window.guardarArchivo=orig}
+    for(const id of Object.keys(docs)){try{docs[id]={n:docs[id].n.replace(/\.docx$/i,'.pdf'),blob:await docxAPdf(docs[id].blob,PLx,{unaHoja:true,titulo:'Otrosí al contrato de trabajo',autor:c.empresa||''})}}catch(er){console.error(er);delete docs[id]}} // en PDF: el trabajador no lo puede modificar
     const lista=L.filter(([e])=>docs[e.id]).map(([e])=>({e}));if(!lista.length)return toast('No se pudo generar ningún otrosí');
-    panelMail(lista,{key:'otr2027'},{host:'#ctMail',sinPdf:true,formato:'Word',mime:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',pal:'otrosí',pals:'otrosíes',pref:'OTROSÍ',
+    panelMail(lista,{key:'otr2027'},{host:'#ctMail',sinPdf:true,formato:'PDF',pal:'otrosí',pals:'otrosíes',pref:'OTROSÍ',
       titulo:'Enviar otrosíes 2027 por correo',que:'su otrosí al contrato de trabajo',asunto:`Otrosí al contrato de trabajo · salario 2027 · ${c.empresa||''}`,
       msgQue:'el otrosí a su contrato de trabajo por el ajuste del salario a partir del 1 de enero de 2027, para su lectura y firma. Por favor revíselo y devuélvalo firmado al área de Talento Humano',
       pdf:r=>docs[r.e.id].blob,nombre:x=>docs[x.id].n})};
